@@ -18,6 +18,15 @@ https://en.bitcoin.it/wiki/Protocol_documentation
 Additional networking documentaion
 https://en.bitcoin.it/wiki/Network
 
+## 3. Block
+
+### Block header
+
+Two description of the header concept exist:
+https://en.bitcoin.it/wiki/Protocol_documentation#Block_Headers
+https://en.bitcoin.it/wiki/Block_hashing_algorithm
+
+One says it has a permanent zero txn_count, one says none. The version without the `txn_count` seems to be correct.
 
 Networking
 
