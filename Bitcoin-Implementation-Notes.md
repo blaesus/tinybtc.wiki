@@ -28,3 +28,7 @@ Messaging
 Serialization
 
 Notice
+
+## Things you can get away with
+
+No ipV4. (Majority of nodes are uses ipv4).
