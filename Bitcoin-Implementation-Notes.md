@@ -31,4 +31,4 @@ Notice
 
 ## Things you can get away with
 
-No ipV4. (Majority of nodes are uses ipv4).
+No ipV6. (Majority of nodes are uses ipv4).
