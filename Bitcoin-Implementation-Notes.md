@@ -7,6 +7,8 @@ Documentation is being ambiguous regarding net_addr. It never has a embedded tim
 
 If more than 1000 cached, don't `getaddr`.
 
+Clear AddrRecord older than 14 days.
+
 ## 2. Finding peers
 
 Protocol description
