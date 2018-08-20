@@ -36,8 +36,12 @@ DNS resolution cannot tell you the port. However, basically everyone uses `8333`
 
 ### 1.3 Save the list
 
-### Omissions you can get away with
-- No IPV6
+### Correctness check
+
+Connect to the resolved IPs manual on 8333. If it connects then you're probably doing it right. Not all IPs addresses are constantly online, though. Try a few to make sure.
+
+### Possible omissions
+- Skip IPv6 peers. (The majority of nodes are on still IPv4.)
 
 ## 2. Connecting with peers
 
@@ -57,3 +61,21 @@ This
 ## 7. Sending transactions
 
 ## 8. Mining
+
+### Correctness check
+
+Mine the genesis block. The actual nonce is `2083236893` (decimal).
+Depending on your performance optimization and hardware, it may take you a few dozens of minutes to compute that.
+
+Alternatively, aim for these nonces gives you three zeros, which are also sufficient for the difficulty. The smallest nonce to satify that is`13320040`. Other solutions includes `558947276`, `594109434`, `1078286135` and many others.
+
+## Appendix
+
+### Useful tools
+
+WiredShark
+
+Bitcoin Core (the official implementation)
+
+### Useful readings
+
