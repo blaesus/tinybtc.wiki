@@ -167,15 +167,15 @@ It has 26 bytes:
  2-byte port
 ```
 
-IP addresses and port are encoded in big-endian. IPv4 address is mapped to IPv6 format.
-For example, `138.68.93.0` would be encoded as `::ffff:138.68.93.0`, serialized to:
+IP addresses and port are encoded in big-endian. IPv4 address is [mapped to IPv6 format](https://en.wikipedia.org/wiki/IPv6#IPv4-mapped_IPv6_addresses) – 10 bytes of zeros, 2 bytes of `0xFF`, then the IPv4 address itself.
+For example, IPv4 `138.68.93.0` would be mapped to IPv6 `::ffff:138.68.93.0`, serialized as:
 ```
 0000 0000 0000 0000 0000 ffff 8a44 5d00
 ```
 
 #### The (absence of) timestamp
 
-Rather vaguely, the documentation indicates that `net_addr` may contain a preceding "time" field, which is absent in `version` payload. Actually, `net_addr` structure is only used in two types of payloads: `version` and `addr`. In `version`, the data are not preceded with timestamps, in `addr`, the data are. I personally conceptualize that the timestamp is a separate piece of data external to `net_addr`.
+Rather vaguely, the documentation indicates that `net_addr` may contain a preceding "time" field, which is absent in `version` payload. Actually, `net_addr` structure is only used in two types of payloads: `version` and `addr`. In `version`, the `net_addr` data are not preceded with timestamps; in `addr`, there are timestamps. I personally conceptualize that the timestamp is a separate piece of data external to `net_addr`.
 
 Notice that,  DNS bootstrapping only provides IP addresses, lacking services and port information. The servers would send those information back in a `version` during a handshake.
 
@@ -188,12 +188,14 @@ See https://en.bitcoin.it/wiki/Protocol_documentation#Network_address
 The protocol documents this fairly well:
 
 Assume that the actual value `x` is `0x GG HH II JJ KK LL MM PP` (it can be shorter with less bytes).
+
 ```
-value range               | x byte representation
-x < 0xFD                  | GG (1 byte)
-0xFD <= x < 0xFFFF        | FD GG HH (3 bytes)
-0xFFFF < x <= 0xFFFF FFFF | FE GG HH II JJ (5 bytes)
-0xFFFF FFFF < x           | FE GG HH II JJ KK LL MM PP (9 bytes)
+value range               | byte representation          | byte count
+-----------------------------------------------------------------------
+         x < 0xFD         | GG                           | 1
+ 0xFD <= x < 0xFFFF       | FD GG HH                     | 3
+0xFFFF < x <= 0xFFFFFFFF  | FE GG HH II JJ               | 5
+0xFFFFFFFF < x            | FF GG HH II JJ KK LL MM PP   | 9
 ```
 
 The `var_int` parser need to read the first byte to determine how to interpret the following bytes.
