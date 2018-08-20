@@ -88,9 +88,9 @@ A `message` starts with a `header`, usually followed by `payload`.
 Message Header is 24-byte wide:
 ```
  4-byte magic number,
-12-byte command (null-padded; the longest command is therefore 11 characters),
+12-byte command (ascii encoded, null-padded),
  4-byte payload length,
- 4-byte payload checksum.
+ 4-byte payload checksum (First 4 bytes of sha256(sha256(payload)),
 ```
 
 See https://en.bitcoin.it/wiki/Protocol_documentation#Message_structure
@@ -103,23 +103,23 @@ The first `message` we need to send to a newly connected server is `version`, bu
 
 A `verack` message has no payload and is only a message header.
 
-Here is a dump of an `verack` message, which are identical from any node.
+Here is a dump of a `verack` message, which is identical from any node.
 
 ```
 0000   f9 be b4 d9 76 65 72 61 63 6b 00 00 00 00 00 00
 0010   00 00 00 00 5d f6 e0 e2
 ```
 
-`f9 be b4 d9` is the magic,
-`76 65 72 61 63 6b 00 00 00 00 00 00` is command,
-`00 00 00 00` is payload length,
-`5d f6 e0 e2` is the checksum of empty data.
+`f9 be b4 d9` is the magic (4 bytes),
+`76 65 72 61 63 6b 00 00 00 00 00 00` is command (12 bytes),
+`00 00 00 00` is payload length (4 bytes),
+`5d f6 e0 e2` is the checksum of empty data (4 bytes).
 
 `command` encoding is "big-endian" in a sense. `c` comes first in the byte stream.
 
-You should implement serialization until you generate this exact byte stream.
+After reliably calculating checksum, getting endianness right, and output correct byte stream, we can handle the real more complex `version`.
 
-See https://en.bitcoin.it/wiki/Protocol_documentation#verack
+For detailed definition, see https://en.bitcoin.it/wiki/Protocol_documentation#verack
 
 ### 3.3 Composing `version` payload
 
@@ -163,6 +163,10 @@ This is dump of an actual `version` message (header+payload):
 `version` payload used to be simple in Satoshi's age: a 46-byte fixed width payload.
 
 Subsequently, more fields are added to the payload. Most amazingly, two men, [Amir Taaki and Patrick Strateman](https://github.com/bitcoin/bips/blob/master/bip-0014.mediawiki) decided that fixed-width payload is for kids and added a user-agent field to the payload. The user-agent is a string of variable width, which means you need to store two pieces of data: the length of string and the string itself. As if that is just too straightforward for implementers, the length of the string itself is of variable length. 
+
+### Possible omissions
+
+- Use SHA256 library written by others
 
 ## 4. Get more peers
 
