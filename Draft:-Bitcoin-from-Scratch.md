@@ -164,11 +164,17 @@ It has 26 bytes:
  2-byte port
 ```
 
-#### The (absence of )timestamp
+IP addresses and port are encoded in big-endian. IPv4 address is mapped to IPv6 format.
+For example, `138.68.93.0` would be encoded as `::ffff:138.68.93.0`, serialized to:
+```
+0000 0000 0000 0000 0000 ffff 8a44 5d00
+```
 
-Rather vaguely, the documentation indicates that `net_addr` may contain a preceding "time" field, which is absent in `version` payload. `net_addr` structure is only used in two payloads: `version` and `addr`. I think it is more conceptually clear to think that `net_addr` never carries a timestamp, and in `addr`, the addresses are prefixed with timestamps, while in `version`, the addresses are not.
+#### The (absence of) timestamp
 
-Notice that,  DNS bootstrapping only provides IP addresses, lacking services and port information. The servers will send those information back in a `version`.
+Rather vaguely, the documentation indicates that `net_addr` may contain a preceding "time" field, which is absent in `version` payload. Actually, `net_addr` structure is only used in two types of payloads: `version` and `addr`. In `version`, the data are not preceded with timestamps, in `addr`, the data are. I personally conceptualize that the timestamp is a separate piece of data external to `net_addr`.
+
+Notice that,  DNS bootstrapping only provides IP addresses, lacking services and port information. The servers would send those information back in a `version` during a handshake.
 
 See https://en.bitcoin.it/wiki/Protocol_documentation#Network_address
 
