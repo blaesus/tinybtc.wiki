@@ -1,8 +1,12 @@
 ## Conventions
 
+### Integer ranges
+
+I use C-style type labels. `uint32` means "unsigned integer of 32 bits" (0 ~ 4294967295), `int8` means "(signed) integer of 8 bits" (-128 ~ 127). Bytes are assumed to be 8 bits.
+
 ### Number literals
 
-In this document, unless otherwise specified, literal numbers (like `70015`) are decimal and big-endian ("normal" numbers). For example, `70015` is seventy-thousand and fifteen. Numbers prefixed with `0x` are hexadecimal, which are small-endian on byte level and big-endian on bit level. For example, the Bitcoin mainnet magic number would be written as `0xF9BEB4D9`, with `0xF9` as the *least* significant byte. Within `0xF9`, `0xF` is the more significant digit: when converted to decimal, `0xF9` = 15 * 16 + 9 = 249.
+Unless otherwise specified, literal numbers (like `70015`) are decimal and big-endian ("normal" numbers). For example, `70015` is seventy-thousand and fifteen. Numbers prefixed with `0x` are hexadecimal, which are small-endian on byte level and big-endian on bit level. For example, the Bitcoin mainnet magic number would be written as `0xF9BEB4D9`, with `0xF9` as the *least* significant byte. Within `0xF9`, `0xF` is the more significant digit: when converted to decimal, `0xF9` = 15 * 16 + 9 = 249.
 
 ### Pronouns
 Singular personal pronouns are human, while plural are software:`I` means the author; `you` means the reader; `We` refers to the node you and I are working on; `they` are other nodes run by other people.
@@ -13,12 +17,12 @@ Bitcoin is a p2p software. The first thing we need to do is finding *peers*.
 Peer nodes can send you a list of peers, but to get that, we first need to connect find these peers.
 The current method to bootstrap peer list is to resolve a few hard-coded domains. The A records returned are a list of Bitcoin nodes.
 
-Bitcoin is based on TCP/IP protocol which means we'll need the **IP address** and **port** for Bitcoin communication.
+Bitcoin is based on TCP/IP, which means we'll need the **IP address** and **port** of other peers.
 
-The protocol is documented in:
+The node discovery protocol is documented in:
 https://en.bitcoin.it/wiki/Satoshi_Client_Node_Discovery#DNS_Addresses
 
-### 1.1 Save list of bootstrap domains
+### 1.1 Get list of bootstrap domains
 
 One such list can be found in Bitcoin core's [chainparams.cpp](https://github.com/bitcoin/bitcoin/blob/master/src/chainparams.cpp). (Search for `vSeeds.emplace_back`)
 
@@ -37,19 +41,19 @@ As of 20 August 2018, the list is:
 
 ### 1.2 Name resolution
 
-Just resolve them and the `A` records refers to the Bitcoin nodes.
+Just resolve the bootstrapping domains and the `A` records refers to Bitcoin nodes.
 
-If you don't want to do this programmatically, you can also manually resolve them and keep the IP list. In total the seven domains yields more than 100 IPs, which are quite sufficient for prototype development.
+If you don't want to perform this one-off DNS programmatically, you can also manually resolve them and keep the IP list. In total the seven domains yields more than 100 IPs, which are quite sufficient for prototype development.
 
 DNS resolution cannot tell you the port. However, basically everyone uses `8333` for mainnet and `18333` for testnet. You most likely want to use `8333`.
 
 ### 1.3 Save the list
 
-You'll probably want to save the resolved list on disk and load upon program startup, otherwise you'll need to perform the DNS very time.
+You'll probably want to save the resolved list on disk and load upon program startup, otherwise you'll need to perform the DNS very time the program is launched.
 
 ### Correctness check
 
-Connect to the resolved IPs manual on 8333. If it connects then you're probably doing it right. Not all IPs addresses are constantly online, though. Try a few to make sure.
+Connect to the resolved IPs manually on `8333` (say, `telnet HOST 8333`). If it connects then you're probably doing it right. Node are not constantly online, though. Try a few to make sure.
 
 ### Possible shortcuts
 
@@ -57,17 +61,22 @@ Connect to the resolved IPs manual on 8333. If it connects then you're probably 
 
 ## 2. Connecting with peers
 
-Use a TCP socket to connect to the bootstrapped addresses and ports, you being the client and they being the servers.
+Use a TCP socket to connect to peers on the resolved addresses, you being the client and they being the servers.
 
 When the program exits, close the socket nicely. Bitcoin servers by default only keeps 128 clients.
 
+### Concurrency
+
+You probably want to have some sort of concurrency mechanism, because you'll want to connect to more than one servers. The default maximum of outgoing connection is 8, so if you are not expecting other nodes to connect to you, a simple `fork()` or `select()` might just do the trick. (I used `libuv`.)
+
 ### Correctness check
 
-Use a packet sniffer to check that TCP ACK is sent back from peers. You should expect no further communication, as Bitcoin servers do not initiate communication: clients need to initiate version handshake.
+Use a packet sniffer to check that [TCP handshake](https://en.wikipedia.org/wiki/Transmission_Control_Protocol#CONNECTION-ESTABLISHMENT) is performed on the remote 8333 port. You should expect no further communication, as Bitcoin servers expects clients to greet with `version` first.
 
 ### Possible shortcuts
 
 - Ignore incoming connections (as no one would connect to us yet)
+- Skip concurrency, just pick one server to connect.
 
 ## 3. Version handshake
 
