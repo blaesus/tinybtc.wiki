@@ -67,9 +67,21 @@ This
 Mine the genesis block. The actual nonce is `2083236893` (decimal).
 Depending on your performance optimization and hardware, it may take you a few dozens of minutes to compute that.
 
-Alternatively, aim for these nonces gives you three zeros, which are also sufficient for the difficulty. The smallest nonce to satify that is`13320040`. Other solutions includes `558947276`, `594109434`, `1078286135` and many others.
+Alternatively, aim for these three zeros, which are already sufficient for the initial difficulty. The smallest nonce to produce three zeros is`13320040`. Other solutions includes `558947276`, `594109434`, `1078286135` and many others.
 
 ## Appendix
+
+### Mundane Topics
+
+#### Endianness
+
+Bitcoin is small-endian, except in encoding IP addresses and port.
+
+Let's say you have 16-bit integer, written 0xABCD, which means, the most significant digit (the digit of greatest power) is A, then B, then C, and D.
+
+We humans use big-endian.
+
+See https://en.wikipedia.org/wiki/Endianness for more information.
 
 ### Useful tools
 
