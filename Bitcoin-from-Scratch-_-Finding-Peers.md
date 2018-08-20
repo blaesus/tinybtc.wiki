@@ -1,25 +1,21 @@
-## 1. Finding Peers
+As Bitcoin is a peer-to-peer protocol, it is easier to start implementation with finding peers, which can be used as standards for future development. Bitcoin is based on **TCP/IP**: we need peers' **IP addresses** and **ports**.
 
-It is easier to implement the Bitcoin protocol when you have peers running to protocol to test with.
+## 1.1 Get list of bootstrapping domains
 
-As Bitcoin is based on TCP/IP: we need the **IP addresses** and **ports** to connect with other nodes.
+Generally, peer addresses come from other peers. But obviously we need to first connect to some peers to achieve that. This process is called node discovery or bootstrapping.
 
-### 1.1 Get list of bootstrap domains
+The current bootstrapping strategy is for clients to resolve a list of domain names. One such list can be found in Bitcoin core's [chainparams.cpp](https://github.com/bitcoin/bitcoin/blob/master/src/chainparams.cpp). (Search for `vSeeds.emplace_back`.)
 
-One such list can be found in Bitcoin core's [chainparams.cpp](https://github.com/bitcoin/bitcoin/blob/master/src/chainparams.cpp). (Search for `vSeeds.emplace_back`)
+As of 20 August 2018, the bootstrapping domains are:
 
-As of 20 August 2018, the list is:
-
-```c
-{
-        "seed.bitcoin.sipa.be",
-        "dnsseed.bluematt.me",
-        "dnsseed.bitcoin.dashjr.org",
-        "seed.bitcoinstats.com",
-        "seed.bitcoin.jonasschnelli.ch",
-        "seed.btc.petertodd.org",
-        "seed.bitcoin.sprovoost.nl"
-}
+```
+"seed.bitcoin.sipa.be",
+"dnsseed.bluematt.me",
+"dnsseed.bitcoin.dashjr.org",
+"seed.bitcoinstats.com",
+"seed.bitcoin.jonasschnelli.ch",
+"seed.btc.petertodd.org",
+"seed.bitcoin.sprovoost.nl"
 ```
 
 ### 1.2 Domain resolution
