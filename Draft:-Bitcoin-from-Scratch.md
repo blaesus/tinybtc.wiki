@@ -159,9 +159,9 @@ This is dump of an actual `version` message (header+payload):
 It has 26 bytes:
 
 ```
- 8 byte services
-16 byte IP address
- 2 byte port
+ 8-byte services
+16-byte IP address
+ 2-byte port
 ```
 
 #### The (absence of )timestamp
@@ -180,11 +180,11 @@ The protocol documents this fairly well:
 
 Assume that the actual value `x` is `0x GG HH II JJ KK LL MM PP` (it can be shorter with less bytes).
 ```
-x range | x byte representation
-< 0xFD | GG (1 byte)
-0xFD <= x < 0xFFFF | FD GG HH (3 bytes)
+value range               | x byte representation
+x < 0xFD                  | GG (1 byte)
+0xFD <= x < 0xFFFF        | FD GG HH (3 bytes)
 0xFFFF < x <= 0xFFFF FFFF | FE GG HH II JJ (5 bytes)
-0xFFFF FFFF < x | FE GG HH II JJ KK LL MM PP (9 bytes)
+0xFFFF FFFF < x           | FE GG HH II JJ KK LL MM PP (9 bytes)
 ```
 
 The `var_int` parser need to read the first byte to determine how to interpret the following bytes.
@@ -196,8 +196,8 @@ See https://en.bitcoin.it/wiki/Protocol_documentation#Variable_length_integer
 `var_str`, or variable-length strings, are strings of variable length, with length encoded in `var_int`.
 
 ```
-variable length, a var_int
-variable data, the string
+variable-width length, a var_int
+variable-width data, the string
 ```
 
 `user_agent` field in `version` is one such string.
