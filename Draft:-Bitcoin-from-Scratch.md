@@ -38,6 +38,8 @@ DNS resolution cannot tell you the port. However, basically everyone uses `8333`
 
 ### 1.3 Save the list
 
+You'll probably want to save the resolved list on disk and load upon program startup, otherwise you'll need to perform the DNS very time.
+
 ### Correctness check
 
 Connect to the resolved IPs manual on 8333. If it connects then you're probably doing it right. Not all IPs addresses are constantly online, though. Try a few to make sure.
@@ -88,15 +90,25 @@ The `header` is usually followed by `payload`. Some messages has no payload (`ve
 
 Despite being the first payload you need to compose, `version` is rather complex.
 
+```
+  4-byte version – protocol version of us, which in August 2018 is 70015
+  8-byte services – bits to signal capability of us
+  8-byte timestamp –
+ 26-byte addr_recv – recipient of the message, which is a net_addr structre (see below)
+ 26-byte addr_from – sender, also net_addr
+  8-byte nonce – random number
+variable user_agent – a var_str (see below)
+  4-byte start_height – of the last block known to us
+  1-byte relay – whether they should announce relayed transactions
+```
 
+See https://en.bitcoin.it/wiki/Protocol_documentation#version
 
 ### Composing `net_addr` structure
 
 ### Composing `var_int` structure
 
 ### Composing `var_str` structure
-
-See https://en.bitcoin.it/wiki/Protocol_documentation#version
 
 #### A bit of history
 
