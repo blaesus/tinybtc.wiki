@@ -164,15 +164,15 @@ Structure of a `version` payload is as follows:
 ```
  bytes | content
 ----------------------------------------------------
-  4    | version – protocol version of us, which in August 2018 is 70015
+  4    | version – protocol version of us (70015 is the newest as of August 2018)
   8    | services – bits to signal capability of us
   8    | timestamp – time of the message
  26    | addr_recv – recipient of the message, which is a net_addr structre (see below)
  26    | addr_from – sender, also a net_addr
   8    | nonce – random number
  var   | user_agent – similar to browser user-agent strings, a var_str (see below)
-  4    | start_height – of the last block known to us
-  1    | relay – whether they should announce relayed transactions
+  4    | start_height – of the last block known to us (when in doubt, set to 0)
+  1    | relay – whether they should relay new transactions to us (when in doubt, set to 1)
 ```
 
 This is dump of an actual `version` message (header+payload):
@@ -216,7 +216,7 @@ Payload:
 
 `b5 61 03 e7 7f b2 48 21` is the random nonce
 
-`10 2f 53 61 74 6f 73 68 69 3a 30 2e 31 36 2e 32 2f` is the user_agent, which is a `var_str`. The initial byte, `0x10` (16) represents the length of the user agent string. The next 16 bytes are the user agent("/Satoshi:0.16.2/").
+`10 2f 53 61 74 6f 73 68 69 3a 30 2e 31 36 2e 32 2f` is the user_agent, which is a `var_str`. The initial byte, `0x10` (16) represents the length of the user agent string. The next 16 bytes are the user agent encoded in ASCII ("/Satoshi:0.16.2/").
 
 `b1 33 08 00` is the block height.
 
