@@ -2,10 +2,10 @@
 
 Bitcoin is a p2p software. The first thing we need to do is finding *peers*.
 Peer nodes can send you a list of peers, but to get that, we first need to connect find these peers.
-To get the addresses of these initial notes, the client would resolve a few hard-coded domains. The A records returned are a list of Bitcoin nodes.
+The current method to bootstrap peer list is to resolve a few hard-coded domains. The A records returned are a list of Bitcoin nodes.
 
 The protocol is documented in:
-https://en.bitcoin.it/wiki/Satoshi_Client_Node_Discovery
+https://en.bitcoin.it/wiki/Satoshi_Client_Node_Discovery#DNS_Addresses
 
 ### 1.1 Hard-code a list of bootstrap domains
 
