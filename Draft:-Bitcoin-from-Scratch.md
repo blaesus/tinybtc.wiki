@@ -5,7 +5,7 @@
 In this document, unless otherwise specified, literal numbers (like `70015`) are decimal and big-endian ("normal" numbers). For example, `70015` is seventy-thousand and fifteen. Numbers prefixed with `0x` are hexadecimal, which are small-endian on byte level and big-endian on bit level. For example, the Bitcoin main-net magic number would be written as `0xF9BEB4D9`, with `0xF9` as the *least* significant byte. Within `0xF9`, `0xF` is the more significant digit: when converted to decimal, `0xF9` = 15 * 16 + 9 = 249.
 
 ### Pronouns
-I means the author, you means the reader. We are the node you’re working on and they are other nodes run by other people.
+Singular personal pronouns are human, while plural are software:`I` means the author; `you` means the reader; `We` refers to the node you and I are working on; `they` are other nodes run by other people.
 
 ## 1. Finding Peers
 
