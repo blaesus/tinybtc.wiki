@@ -212,11 +212,11 @@ string data is not `NULL`-terminated, its already indicated by the `length` fiel
 
 See https://en.bitcoin.it/wiki/Protocol_documentation#Variable_length_string
 
-#### A bit of history of `version` payload
+#### Why is the handshake message so complex?
 
-`version` payload used to be simple in Satoshi's age: a 46-byte fixed width payload.
+`version` payload used to be simple in Satoshi's age: a 46-byte fixed width payload (the first four fields).
 
-Subsequently, more fields are added to the payload. Most amazingly, two men, [Amir Taaki and Patrick Strateman](https://github.com/bitcoin/bips/blob/master/bip-0014.mediawiki) decided that fixed-width payload is for kids and added a user-agent field to the payload. The user-agent is a string of variable width, which means you need to store two pieces of data: the length of string and the string itself. As if that is just too straightforward for implementers, the length of the string itself is of variable length. 
+Subsequently, more fields are added to the payload. Most amazingly, two men, whose name I shall refrain from mentioning, decided that fixed-width payloads are for kids and added a user-agent field to the payload. As mentioned above, the `user_agent` is a string of variable length, the length of which itself has a variable-width. But hey, I wasn't there in 2011. Who am I to comment?
 
 ### Possible omissions
 
@@ -263,8 +263,10 @@ Should you keep a separate memory representation?
 
 ### Useful tools
 
-WiredShark
+#### WiredShark
 
-Bitcoin Core (the official implementation)
+#### Bitcoin Core (the official implementation)
 
 ### Useful readings
+
+#### Bitcoin 0.0.1 (commit `4405b78d6`)
