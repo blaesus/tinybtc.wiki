@@ -1,3 +1,4 @@
+```
 Core(6528)
      156 ./key.h
       71 ./headers.h
@@ -30,3 +31,5 @@ Non-essential(9462)
     1127 ./script.cpp
      614 ./db.cpp
      420 ./db.h
+
+```
