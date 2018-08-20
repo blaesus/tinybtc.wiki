@@ -133,9 +133,9 @@ https://en.bitcoin.it/wiki/Protocol_documentation#Message_structure
 
 ### 3.2 Composing `verack` message
 
-verack is more suitable as the first messgage to implement for its simplicity, as it has no payload and is really just a message header.
+verack is simple and more suitable as the first messgage to implement. It has only a message header and no payload.
 
-Here is a dump of a `verack` message, which is identical from any node.
+Here is a dump of a `verack` message, which is identical for any node on the mainnet.
 
 ```
 0000   f9 be b4 d9 76 65 72 61 63 6b 00 00 00 00 00 00
@@ -146,45 +146,81 @@ Here is a dump of a `verack` message, which is identical from any node.
 
 `76 65 72 61 63 6b 00 00 00 00 00 00` is command (v-e-r-a-c-k),
 
-`00 00 00 00` is payload length ,
+`00 00 00 00` is payload length (0)
 
-`5d f6 e0 e2` is the checksum of empty string
+`5d f6 e0 e2` is the checksum of empty data (sha256(sha256(""))
 
 ## Correctness check
 
-Make a verack byte stream. Use your parser to parse it and confirm that it has correct magic, command, payload length, and checksum.
+Use `verack` message maker to produce a message entity. Use the serializer to turn it into a byte stream. Check that it is identical to above. Then use the parser to parse it into an entity and confirm that it has correct magic, command, payload length, and checksum.
 
 ## Reference
 https://en.bitcoin.it/wiki/Protocol_documentation#verack
 
 ### 3.3 Composing `version` payload
 
-Payload structure of `version` is as follows:
+Structure of a `version` payload is as follows:
 
 ```
-  4-byte version – protocol version of us, which in August 2018 is 70015
-  8-byte services – bits to signal capability of us
-  8-byte timestamp – time of the message
- 26-byte addr_recv – recipient of the message, which is a net_addr structre (see below)
- 26-byte addr_from – sender, also a net_addr
-  8-byte nonce – random number
-variable user_agent – similar to browser user-agent strings, a var_str (see below)
-  4-byte start_height – of the last block known to us
-  1-byte relay – whether they should announce relayed transactions
+ bytes | content
+----------------------------------------------------
+  4    | version – protocol version of us, which in August 2018 is 70015
+  8    | services – bits to signal capability of us
+  8    | timestamp – time of the message
+ 26    | addr_recv – recipient of the message, which is a net_addr structre (see below)
+ 26    | addr_from – sender, also a net_addr
+  8    | nonce – random number
+ var   | user_agent – similar to browser user-agent strings, a var_str (see below)
+  4    | start_height – of the last block known to us
+  1    | relay – whether they should announce relayed transactions
 ```
 
 This is dump of an actual `version` message (header+payload):
 
 ```
 0000   f9 be b4 d9 76 65 72 73 69 6f 6e 00 00 00 00 00
-0010   66 00 00 00 c7 2e c7 b4 7f 11 01 00 0d 00 00 00
-0020   00 00 00 00 fd 50 65 5b 00 00 00 00 00 00 00 00
+0010   66 00 00 00 7d 02 12 ce 7f 11 01 00 0d 04 00 00
+0020   00 00 00 00 fc 2b 7a 5b 00 00 00 00 0d 04 00 00
 0030   00 00 00 00 00 00 00 00 00 00 00 00 00 00 ff ff
-0040   78 e6 81 3e fd 36 0d 00 00 00 00 00 00 00 00 00
+0040   4a 67 14 f5 20 8d 0d 04 00 00 00 00 00 00 00 00
 0050   00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
-0060   d7 df 81 3b ae 3b ec fa 10 2f 53 61 74 6f 73 68
-0070   69 3a 30 2e 31 35 2e 31 2f 5d 2a 08 00 01
+0060   b5 61 03 e7 7f b2 48 21 10 2f 53 61 74 6f 73 68
+0070   69 3a 30 2e 31 36 2e 32 2f b1 33 08 00 01
 ```
+
+Header:
+
+`f9 be b4 d9` is the magic number,
+
+`76 65 72 73 69 6f 6e 00 00 00 00 00` is command (v-e-r-s-i-o-n) ,
+
+`66 00 00 00` is payload length (102),
+
+`7d 02 12 ce` is checksum of payload
+
+Payload:
+
+`7f 11 01 00` is sender's protocol version (70015),
+
+`0d 04 00 00 00 00 00 00` is the services provided by the sender,
+
+`fc 2b 7a 5b 00 00 00 00` is timestamp (1534733308, 2018-08-20T02:48:28.000Z)
+
+`0d 04 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 ff ff 4a 67 14 f5 20 8d` is a net_addr structure that describes the recipient, in which:
+
+- `0d 04 00 00 00 00 00 00` are the service bits,
+- `00 00 00 00 00 00 00 00 00 00 ff ff 4a 67 14 f5` is the IP address (74.103.20.245, encoded into 16 bytes),
+- `20 8d` is port (8333. 0x20 is the more significant byte).
+
+`0d 04 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00` is also a net_addr, but about the sender. Except for service bits, IP and port are zeros possibly because the sender does not have a public IP.
+
+`b5 61 03 e7 7f b2 48 21` is the random nonce
+
+`10 2f 53 61 74 6f 73 68 69 3a 30 2e 31 36 2e 32 2f` is the user_agent, which is a `var_str`. The initial byte, `0x10` (16) represents the length of the user agent string. The next 16 bytes are the user agent("/Satoshi:0.16.2/").
+
+`b1 33 08 00` is the block height.
+
+`01` is relay flag, which is turned on.
 
 #### Reference
 https://en.bitcoin.it/wiki/Protocol_documentation#version
