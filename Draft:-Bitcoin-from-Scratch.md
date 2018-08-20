@@ -72,7 +72,7 @@ server->client: verack, version
 client->server: verack
 ```
 
-### Composing `message`
+### 3.1 Composing `message`
 
 A `message` starts with a `header`, which is 24-byte wide:
 ```
@@ -86,7 +86,9 @@ See https://en.bitcoin.it/wiki/Protocol_documentation#Message_structure
 
 The `header` is usually followed by `payload`. Some messages has no payload (`verack` for example), then `length` is zero and checksum would be `0x5df6e0e2`. `payload` structure varies from command to command.
 
-### Composing `version` payload
+The following sections are about payload generation.
+
+### 3.2 Composing `version` payload
 
 Despite being the first payload you need to compose, `version` is rather complex.
 
@@ -104,13 +106,26 @@ variable user_agent – a var_str (see below)
 
 See https://en.bitcoin.it/wiki/Protocol_documentation#version
 
+This is dump of an actual `version` message (header+payload):
+
+```
+0000   f9 be b4 d9 76 65 72 73 69 6f 6e 00 00 00 00 00
+0010   66 00 00 00 c7 2e c7 b4 7f 11 01 00 0d 00 00 00
+0020   00 00 00 00 fd 50 65 5b 00 00 00 00 00 00 00 00
+0030   00 00 00 00 00 00 00 00 00 00 00 00 00 00 ff ff
+0040   78 e6 81 3e fd 36 0d 00 00 00 00 00 00 00 00 00
+0050   00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+0060   d7 df 81 3b ae 3b ec fa 10 2f 53 61 74 6f 73 68
+0070   69 3a 30 2e 31 35 2e 31 2f 5d 2a 08 00 01
+```
+
 ### Composing `net_addr` structure
 
 ### Composing `var_int` structure
 
 ### Composing `var_str` structure
 
-#### A bit of history
+#### A bit of history of `version` payload
 
 `version` payload used to be simple in Satoshi's age: a 46-byte fixed width payload.
 
