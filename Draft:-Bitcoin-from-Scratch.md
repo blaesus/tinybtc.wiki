@@ -81,7 +81,9 @@ client->server: verack
 
 ### 3.1 Composing `message`
 
-Bitcoin nodes converse with each other with messages. A `message` starts with a `header`, mostly followed by payload.
+Bitcoin nodes converse with each other in a format called `message`.
+
+A `message` starts with a `header`, usually followed by `payload`.
 
 Message Header is 24-byte wide:
 ```
@@ -93,18 +95,33 @@ Message Header is 24-byte wide:
 
 See https://en.bitcoin.it/wiki/Protocol_documentation#Message_structure
 
-The `header` is usually followed by `payload`. Some messages have no payload (`verack` for example), then `length` is zero and checksum would be `0x5df6e0e2`. `payload` structure varies from command to command.
+`payload` structure varies from command to command. The following sections are about `payload` generation.
 
-The following sections are about payload generation.
+### 3.2 Composing `verack` message
 
-### 3.2 Composing `verack` payload
+The first `message` we need to send to a newly connected server is `version`, but `version` payload is quite complex. Instead, it is best the first construct `verack`, which is simple, and ensure that `message` related infrastructure works.
 
-Version is te first messgage you need to send, but verack may be a better first message to implement for its simplicity.
+A `verack` message has no payload and is only a message header.
 
-Composition of verack
-https://en.bitcoin.it/wiki/Protocol_documentation#verack
+Here is a dump of an `verack` message, which are identical from any node.
 
-### 3.2 Composing `version` payload
+```
+0000   f9 be b4 d9 76 65 72 61 63 6b 00 00 00 00 00 00
+0010   00 00 00 00 5d f6 e0 e2
+```
+
+`f9 be b4 d9` is the magic,
+`76 65 72 61 63 6b 00 00 00 00 00 00` is command,
+`00 00 00 00` is payload length,
+`5d f6 e0 e2` is the checksum of empty data.
+
+`command` encoding is "big-endian" in a sense. `c` comes first in the byte stream.
+
+You should implement serialization until you generate this exact byte stream.
+
+See https://en.bitcoin.it/wiki/Protocol_documentation#verack
+
+### 3.3 Composing `version` payload
 
 Despite being the first payload you need to compose, `version` is rather complex.
 
