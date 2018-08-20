@@ -123,16 +123,16 @@ For detailed definition, see https://en.bitcoin.it/wiki/Protocol_documentation#v
 
 ### 3.3 Composing `version` payload
 
-Despite being the first payload you need to compose, `version` is rather complex.
+Payload structure of `version` is as follows:
 
 ```
   4-byte version – protocol version of us, which in August 2018 is 70015
   8-byte services – bits to signal capability of us
-  8-byte timestamp –
+  8-byte timestamp – time of the message
  26-byte addr_recv – recipient of the message, which is a net_addr structre (see below)
- 26-byte addr_from – sender, also net_addr
+ 26-byte addr_from – sender, also a net_addr
   8-byte nonce – random number
-variable user_agent – a var_str (see below)
+variable user_agent – similar to browser user-agent strings, a var_str (see below)
   4-byte start_height – of the last block known to us
   1-byte relay – whether they should announce relayed transactions
 ```
