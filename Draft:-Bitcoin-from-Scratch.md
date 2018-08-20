@@ -53,7 +53,7 @@ You'll probably want to save the resolved list on disk and load upon program sta
 
 ### Correctness check
 
-Connect to the resolved IPs manually on `8333` (say, `telnet HOST 8333`). If it connects then you're probably doing it right. Node are not constantly online, though. Try a few to make sure.
+Connect to the resolved IPs manually on `8333` (say, `telnet HOST 8333`). If it connects then you're probably doing it right. Nodes are not constantly online, though. Try a few to make sure. If you're doing this with a library that takes addresses and ports in binary formats, pay attention to endianness. Also, make sure that your firewall/local ISP allow traffic to 8333 (see if the official implementation works).
 
 ### Possible shortcuts
 
@@ -63,11 +63,7 @@ Connect to the resolved IPs manually on `8333` (say, `telnet HOST 8333`). If it 
 
 Use a TCP socket to connect to peers on the resolved addresses, you being the client and they being the servers.
 
-When the program exits, close the socket nicely. Bitcoin servers by default only keeps 128 clients.
-
-### Concurrency
-
-You probably want to have some sort of concurrency mechanism, because you'll want to connect to more than one servers. The default maximum of outgoing connection is 8, so if you are not expecting other nodes to connect to you, a simple `fork()` or `select()` might just do the trick. (I used `libuv`.)
+Bitcoin Core by default only takes 125 peers, 8 of which are outgoing. So, when the program exits, close the socket nicely. Similarly, if you implement concurrency, be polite and don't connect to too many peers at the some time.
 
 ### Correctness check
 
@@ -76,7 +72,7 @@ Use a packet sniffer to check that [TCP handshake](https://en.wikipedia.org/wiki
 ### Possible shortcuts
 
 - Ignore incoming connections (as no one would connect to us yet)
-- Skip concurrency, just pick one server to connect.
+- Connect synchronously and single-threaded; skip concurrency.
 
 ## 3. Version handshake
 
@@ -222,20 +218,22 @@ variable-width data, the string
 
 `user_agent` field in `version` is one such string.
 
-string data is not `NULL`-terminated, its already indicated by the `length` field.
+string data are not `NULL`-terminated, size having been indicated by the `length` field.
 
 See https://en.bitcoin.it/wiki/Protocol_documentation#Variable_length_string
 
-#### Why is the handshake message so complex?
+#### SIDE: Why is it so complicated just to shake hand?
+
+Because you are late.
 
 `version` payload used to be simple in Satoshi's age: a 46-byte fixed width payload (the first four fields).
 
-Subsequently, more fields are added to the payload. Most amazingly, two men, whose name I shall refrain from mentioning, decided that fixed-width payloads are for kids and added a user-agent field to the payload. As mentioned above, the `user_agent` is a string of variable length, the length of which itself has a variable-width. But hey, I wasn't there in 2011. Who am I to comment?
+Subsequently, more fields are added to the payload. Most amazingly, two men, whose name I shall refrain from mentioning, felt that fixed-width payloads were for kids and added the user-agent field to `version`, to advertise node's software type. As mentioned above, the `user_agent` is a string of variable length, the length of which has variable width itself.
 
 ### Possible shortcuts
 
 - Use SHA256 library written by others
-- Pretend that `var_int` component of user_agent is a always uint8, because most actual user agent string are short. Unfortunately you still need to handle variable string length.
+- Assume that `var_int` component of user_agent is always a one-byte `uint8`, because most actual user agent string are short. Unfortunately you still need to handle variable string length.
 
 ## 4. Get more peers
 
@@ -243,9 +241,13 @@ Subsequently, more fields are added to the payload. Most amazingly, two men, who
 
 ## 5. Download blocks
 
-### 5.1 Building genesis
-
 ## 6. Verify blocks
+
+https://en.bitcoin.it/wiki/Getblocktemplate#How_to_build_merkle_root
+
+### 6.1 Loading genesis
+
+https://en.bitcoin.it/wiki/Genesis_block
 
 ## 7. Sending transactions
 
