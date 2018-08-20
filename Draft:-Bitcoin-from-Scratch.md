@@ -2,7 +2,7 @@
 
 ### Number literals
 
-In this document, unless otherwise specified, literal numbers (like `70015`) are decimal and big-endian ("normal" numbers). For example, `70015` is seventy-thousand and fifteen. Numbers prefixed with `0x` are hexadecimal, which are small-endian on byte level and big-endian on bit level. For example, the Bitcoin main-net magic number would be written as `0xF9BEB4D9`, with `0xF9` as the *least* significant byte. Within `0xF9`, `0xF` is the more significant digit: when converted to decimal, `0xF9` = 15 * 16 + 9 = 249.
+In this document, unless otherwise specified, literal numbers (like `70015`) are decimal and big-endian ("normal" numbers). For example, `70015` is seventy-thousand and fifteen. Numbers prefixed with `0x` are hexadecimal, which are small-endian on byte level and big-endian on bit level. For example, the Bitcoin mainnet magic number would be written as `0xF9BEB4D9`, with `0xF9` as the *least* significant byte. Within `0xF9`, `0xF` is the more significant digit: when converted to decimal, `0xF9` = 15 * 16 + 9 = 249.
 
 ### Pronouns
 Singular personal pronouns are human, while plural are software:`I` means the author; `you` means the reader; `We` refers to the node you and I are working on; `they` are other nodes run by other people.
@@ -110,10 +110,13 @@ Here is a dump of a `verack` message, which is identical from any node.
 0010   00 00 00 00 5d f6 e0 e2
 ```
 
-`f9 be b4 d9` is the magic (4 bytes),
-`76 65 72 61 63 6b 00 00 00 00 00 00` is command (12 bytes),
-`00 00 00 00` is payload length (4 bytes),
-`5d f6 e0 e2` is the checksum of empty data (4 bytes).
+`f9 be b4 d9` is the magic number (for mainnet),
+
+`76 65 72 61 63 6b 00 00 00 00 00 00` is command (v-e-r-a-c-k),
+
+`00 00 00 00` is payload length ,
+
+`5d f6 e0 e2` is the checksum of empty data.
 
 `command` encoding is "big-endian" in a sense. `c` comes first in the byte stream.
 
