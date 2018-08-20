@@ -1,11 +1,31 @@
 ## 1. Finding Peers
 
-### 1.1 Get a list of bootstrap noddes
+Bitcoin is a p2p software. The first thing we need to do is finding *peers*.
+Peer nodes can send you a list of peers, but to get that, we first need to connect find these peers.
+To get the addresses of these initial notes, the client would resolve a few hard-coded domains. The A records returned are a list of Bitcoin nodes.
+
+The protocol is documented in:
+https://en.bitcoin.it/wiki/Satoshi_Client_Node_Discovery
+
+### 1.1 Hard-code a list of bootstrap domains
+
+```c
+{
+        "seed.bitcoin.sipa.be",
+        "dnsseed.bluematt.me",
+        "dnsseed.bitcoin.dashjr.org",
+        "seed.bitcoinstats.com",
+        "seed.bitcoin.jonasschnelli.ch",
+        "seed.btc.petertodd.org",
+}
+```
+
+### 1.2 DNS them
+
+### 1.3 Save the list
 
 ### Omissions you can get away with
 - No IPV6
-
-### 1.2 DNS them
 
 ## 2. Connecting with peers
 
@@ -13,7 +33,8 @@
 
 ## 4. Get more peers
 
-### Saving addresses
+This
+
 
 ## 5. Download blocks
 
