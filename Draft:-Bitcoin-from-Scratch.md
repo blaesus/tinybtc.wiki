@@ -106,15 +106,20 @@ Message Header is 24-byte wide:
  4-byte payload checksum (First 4 bytes of sha256(sha256(payload)),
 ```
 
-See https://en.bitcoin.it/wiki/Protocol_documentation#Message_structure
-
 `payload` structure varies from command to command. The following sections are about `payload` generation.
+
+### Parsing and Serialization
+
+Messages need to be serialized into bytes in exact patterns defined by the protocol. Therefore, for each message, you need a pair of functions that transform a byte stream to a language-specific entity (say a struct or object) and to convert back to byte streams to send to peers.
+
+There are a lot of redundancy in the parsing and serializing functions.
+
+### Reference
+https://en.bitcoin.it/wiki/Protocol_documentation#Message_structure
 
 ### 3.2 Composing `verack` message
 
-The first `message` we need to send to a newly connected server is `version`, but `version` payload is quite complex. Instead, it is best the first construct `verack`, which is simple, and ensure that `message` related infrastructure works.
-
-A `verack` message has no payload and is only a message header.
+verack is more suitable as the first messgage to implement for its simplicity, as it has no payload and is really just a message header.
 
 Here is a dump of a `verack` message, which is identical from any node.
 
@@ -129,13 +134,14 @@ Here is a dump of a `verack` message, which is identical from any node.
 
 `00 00 00 00` is payload length ,
 
-`5d f6 e0 e2` is the checksum of empty data.
+`5d f6 e0 e2` is the checksum of empty string
 
-`command` encoding is "big-endian" in a sense. `c` comes first in the byte stream.
+## Correctness check
 
-After reliably calculating checksum, getting endianness right, and output correct byte stream, we can handle the real more complex `version`.
+Make a verack byte stream. Use your parser to parse it and confirm that it has correct magic, command, payload length, and checksum.
 
-For detailed definition, see https://en.bitcoin.it/wiki/Protocol_documentation#verack
+## Reference
+https://en.bitcoin.it/wiki/Protocol_documentation#verack
 
 ### 3.3 Composing `version` payload
 
