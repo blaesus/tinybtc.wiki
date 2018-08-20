@@ -154,6 +154,22 @@ This is dump of an actual `version` message (header+payload):
 
 ### Composing `net_addr` structure
 
+`net_addr`, or Network Address, represents a peer and its capabilities.
+
+It has 26 bytes:
+
+```
+ 8 byte services
+16 byte IP address
+ 2 byte port
+```
+
+Rather vaguely, the documentation indicates that `net_addr` may contain a preceding "time" field, which is absent in version. I think it is better to conceptualize that `net_addr` never has a time field, and any timestamp are external to the structure. (More discussion of timestamp in `addr`.)
+
+See https://en.bitcoin.it/wiki/Protocol_documentation#Network_address
+
+Notice that,  DNS bootstrapping only provides IP addresses, lacking services and port information. We need to figure those out ourselves.
+
 ### Composing `var_int` structure
 
 ### Composing `var_str` structure
@@ -170,8 +186,7 @@ Subsequently, more fields are added to the payload. Most amazingly, two men, [Am
 
 ## 4. Get more peers
 
-This
-
+`addr` `getaddr`
 
 ## 5. Download blocks
 
