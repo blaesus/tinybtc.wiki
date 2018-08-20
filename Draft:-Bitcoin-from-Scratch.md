@@ -1,6 +1,6 @@
-This document shows you how to write a Bitcoin node from scratch. Its intended readers are programmers who are familiar with the general ideas of Bitcoin and curious about the implementation details. This document is language-agnostic.
+This guide shows how to implement the Bitcoin protocol from scratch.
 
-I’ll lean towards verbosity as I expect little experience with low level network programming from you.
+Its intended readers are programmers who are familiar with the general ideas of Bitcoin and curious about the implementation details. This document is language-agnostic.
 
 ## Conventions
 
@@ -19,11 +19,15 @@ Data read from dumps follows the Bitcoin endianness (small except for IP address
 ### Pronouns
 Singular personal pronouns are human; plural are nodes: `I` means the author; `you` means the reader; `we` refers to the software you and I are working on; `they` are other nodes run by other people.
 
+### Terminologies
+
+`Node`s and `peer`s are synonyms. There are other programming speaking the Bitcoin protocol. Byte streams are a series of bytes.
+
 ## 1. Finding Peers
 
-It is easier to implement the Bitcoin protocol when you have actual nodes running to protocol to test with.
+It is easier to implement the Bitcoin protocol when you have peers running to protocol to test with.
 
-As Bitcoin is based on TCP/IP, we need the **IP addresses** and **ports** of our peers.
+As Bitcoin is based on TCP/IP: we need the **IP addresses** and **ports** to connect with other nodes.
 
 ### 1.1 Get list of bootstrap domains
 
@@ -43,13 +47,11 @@ As of 20 August 2018, the list is:
 }
 ```
 
-### 1.2 Name resolution
+### 1.2 Domain resolution
 
 Resolve the bootstrapping domains and the `A` records refers to IP addresses of the Bitcoin peers.
 
-If you don't want to perform this one-off DNS programmatically, you can also manually resolve them and save the IP list. In total the seven domains yields more than 100 IPs, which are quite sufficient for prototype development.
-
-DNS resolution cannot tell you the port. However, basically everyone uses `8333` for mainnet and `18333` for testnet. You most likely want to use `8333`.
+DNS resolution cannot tell us the port of a peer. Basically everyone uses `8333` for mainnet and `18333` for testnet. You most likely want to use `8333`.
 
 ### 1.3 Save the list
 
@@ -60,7 +62,8 @@ You can save the resolved list on disk and load upon program startup, otherwise 
 Connect to the resolved IPs manually on `8333` (say, `telnet HOST 8333`). If it connects then you're probably doing it right. Nodes are not constantly online, though. Try a few to make sure. If you're doing this with a library that takes addresses and ports in binary formats, pay attention to endianness. Also, make sure that your firewall/local ISP allow traffic to 8333 (see if the official implementation works).
 
 ### Possible shortcuts
-
+- Resolve names manually, so that you don't have to perform the one-off DNS.
+- Hard-code peer list (in IP address) so that you can avoid touching file IO.
 - Skip IPv6 peers. (The majority of nodes are on still IPv4.)
 
 ### Reference
@@ -75,16 +78,18 @@ Bitcoin Core by default only takes 125 peers, 8 of which are outgoing. So, when 
 
 ### Correctness check
 
-Use a packet sniffer to check that [TCP handshake](https://en.wikipedia.org/wiki/Transmission_Control_Protocol#CONNECTION-ESTABLISHMENT) is performed on the remote 8333 port. You should expect no further communication, as Bitcoin servers expects clients to greet with `version` first.
+Use a packet sniffer to check that [TCP handshake](https://en.wikipedia.org/wiki/Transmission_Control_Protocol#CONNECTION-ESTABLISHMENT) is performed on the remote 8333 port.
+
+You should expect no further communication, as Bitcoin servers waits for clients to greet with `version` first.
 
 ### Possible shortcuts
 
 - Ignore incoming connections (as no one would connect to us yet),
-- Connect synchronously and single-threaded; skip concurrency.
+- Connect to only one server at one time, so that you don't need concurrency mechanisms.
 
 ## 3. Version handshake
 
-To carry out any communication, two peers need to version handshake first. The handshake is performed by client and server sending version and verack messages to each other in this manner:
+To carry out any communication, two peers first need to shake hands to confirm acceptance of each others' protocol version. The handshake is performed by client and server sending `version` and `verack` messages to each other in this manner:
 
 ```
 client->server: version
@@ -100,22 +105,28 @@ A `message` starts with a `header`, which is usually followed by a `payload`.
 
 Message Header is 24-byte wide:
 ```
- 4-byte magic number,
-12-byte command (ascii encoded, null-padded),
- 4-byte payload length,
- 4-byte payload checksum (First 4 bytes of sha256(sha256(payload)),
+bytes | content
+------------------------------------
+  4   | magic number,
+ 12   | command (ascii encoded, null-padded), 
+  4   | payload length,
+  4   | payload checksum (First 4 bytes of sha256(sha256(payload)),
 ```
 
 `payload` structure varies from command to command. The following sections are about `payload` generation.
 
 ### Parsing and Serialization
 
-I ended with three a set of three functions for each payload:
+For each message type, there are two formats: you'll need *byte streams* to communicate with peers and you'll need *memory entities* (such as `struct` or `object`) to operate locally.
+
+So basically you'll need to write a set of three functions for each type of payload:
 a constructor*, that creates an entity that represents the payload in memory;
 a *serializer*, that turns the entity into byte streams to be sent to wires / stored in files;
 a *parser*, that reads from byte stream and piece together the memory entity.
 
 The three functions are also needed for message headers (which are shared across different commands).
+
+When receiving a byte stream, first the message header parser is called to determine its command. Then the payload parser is called to reload the payload (if there is one).
 
 ### Reference
 https://en.bitcoin.it/wiki/Protocol_documentation#Message_structure
@@ -162,8 +173,6 @@ variable user_agent – similar to browser user-agent strings, a var_str (see be
   1-byte relay – whether they should announce relayed transactions
 ```
 
-See https://en.bitcoin.it/wiki/Protocol_documentation#version
-
 This is dump of an actual `version` message (header+payload):
 
 ```
@@ -176,6 +185,9 @@ This is dump of an actual `version` message (header+payload):
 0060   d7 df 81 3b ae 3b ec fa 10 2f 53 61 74 6f 73 68
 0070   69 3a 30 2e 31 35 2e 31 2f 5d 2a 08 00 01
 ```
+
+#### Reference
+https://en.bitcoin.it/wiki/Protocol_documentation#version
 
 ### Composing `net_addr` structure
 
