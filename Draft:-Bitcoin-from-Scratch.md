@@ -187,9 +187,24 @@ x range | x byte representation
 0xFFFF FFFF < x | FE GG HH II JJ KK LL MM PP (9 bytes)
 ```
 
+The `var_int` parser need to read the first byte to determine how to interpret the following bytes.
+
 See https://en.bitcoin.it/wiki/Protocol_documentation#Variable_length_integer
 
 ### Composing `var_str` structure
+
+`var_str`, or variable-length strings, are strings of variable length, with length encoded in `var_int`.
+
+```
+variable length, a var_int
+variable data, the string
+```
+
+`user_agent` field in `version` is one such string.
+
+string data is not `NULL`-terminated, its already indicated by the `length` field.
+
+See https://en.bitcoin.it/wiki/Protocol_documentation#Variable_length_string
 
 #### A bit of history of `version` payload
 
