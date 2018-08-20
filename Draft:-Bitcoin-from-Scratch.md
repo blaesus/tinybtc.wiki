@@ -11,6 +11,8 @@ https://en.bitcoin.it/wiki/Satoshi_Client_Node_Discovery#DNS_Addresses
 
 A list of bootstrap domain names can be found in Bitcoin core's [chainparams.cpp](https://github.com/bitcoin/bitcoin/blob/master/src/chainparams.cpp). (Search for `vSeeds.emplace_back`)
 
+As of 20 August 2018, the list:
+
 ```c
 {
         "seed.bitcoin.sipa.be",
