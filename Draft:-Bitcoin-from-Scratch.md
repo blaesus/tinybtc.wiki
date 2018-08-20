@@ -316,3 +316,6 @@ Should you keep a separate memory representation?
 ### Useful readings
 
 #### Bitcoin 0.0.1 (commit `4405b78d6`)
+
+#### Developer reference
+https://bitcoin.org/en/developer-reference
