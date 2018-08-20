@@ -164,11 +164,13 @@ It has 26 bytes:
  2 byte port
 ```
 
-Rather vaguely, the documentation indicates that `net_addr` may contain a preceding "time" field, which is absent in version. I think it is better to conceptualize that `net_addr` never has a time field, and any timestamp are external to the structure. (More discussion of timestamp in `addr`.)
+#### The (absence of )timestamp
+
+Rather vaguely, the documentation indicates that `net_addr` may contain a preceding "time" field, which is absent in `version` payload. `net_addr` structure is only used in two payloads: `version` and `addr`. I think it is more conceptually clear to think that `net_addr` never carries a timestamp, and in `addr`, the addresses are prefixed with timestamps, while in `version`, the addresses are not.
 
 See https://en.bitcoin.it/wiki/Protocol_documentation#Network_address
 
-Notice that,  DNS bootstrapping only provides IP addresses, lacking services and port information. We need to figure those out ourselves.
+Notice that,  DNS bootstrapping only provides IP addresses, lacking services and port information. The servers will send those information back in a `version`.
 
 ### Composing `var_int` structure
 
