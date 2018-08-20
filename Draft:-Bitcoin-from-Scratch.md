@@ -1,3 +1,5 @@
+In this document, unless otherwise specified, literal numbers are decimal and big-endian (like human numbers). All hex literals are prefixed with `0x` and small-endian. For example, the main-net magic number would be written as 0xF9BEB4D9, with F9 as the *least* significant byte.
+
 ## 1. Finding Peers
 
 Bitcoin is a p2p software. The first thing we need to do is finding *peers*.
@@ -60,6 +62,53 @@ Use a packet sniffer to check that ACK is sent back. Bitcoin servers do not init
 
 ## 3. Version handshake
 
+Here's now version handshake is done:
+
+```
+client->server: version
+server->client: verack, version
+client->server: verack
+```
+
+### Composing `message`
+
+A `message` starts with a `header`, which is 24-byte wide:
+```
+ 4-byte magic number,
+12-byte command (null-padded; the longest command is therefore 11 characters),
+ 4-byte payload length,
+ 4-byte payload checksum.
+```
+
+See https://en.bitcoin.it/wiki/Protocol_documentation#Message_structure
+
+The `header` is usually followed by `payload`. Some messages has no payload (`verack` for example), then `length` is zero and checksum would be `0x5df6e0e2`. `payload` structure varies from command to command.
+
+### Composing `version` payload
+
+Despite being the first payload you need to compose, `version` is rather complex.
+
+
+
+### Composing `net_addr` structure
+
+### Composing `var_int` structure
+
+### Composing `var_str` structure
+
+See https://en.bitcoin.it/wiki/Protocol_documentation#version
+
+#### A bit of history
+
+`version` payload used to be simple in Satoshi's age: a 46-byte fixed width payload.
+
+Subsequently, more fields are added to the payload. Most amazingly, two men, [Amir Taaki and Patrick Strateman](https://github.com/bitcoin/bips/blob/master/bip-0014.mediawiki) decided that fixed-width payload is for kids and added a user-agent field to the payload. The user-agent is a string of variable width, which means you need to store two pieces of data: the length of string and the string itself. As if that is just too straightforward for implementers, the length of the string itself is of variable length. 
+
+### Composing `verack` payload
+
+Composition of verack
+https://en.bitcoin.it/wiki/Protocol_documentation#verack
+
 ## 4. Get more peers
 
 This
@@ -95,6 +144,10 @@ Let's say you have 16-bit integer, written 0xABCD, which means, the most signifi
 We humans use big-endian.
 
 See https://en.wikipedia.org/wiki/Endianness for more information.
+
+#### Serialization and representation
+
+Should you keep a separate memory representation?
 
 ### Useful tools
 
