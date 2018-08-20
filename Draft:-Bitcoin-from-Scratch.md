@@ -1,26 +1,29 @@
+This document shows you how to write a Bitcoin node from scratch. Its intended readers are programmers who are familiar with the general ideas of Bitcoin and curious about the implementation details. This document is language-agnostic.
+
+I’ll lean towards verbosity as I expect little experience with low level network programming from you.
+
 ## Conventions
 
-### Integer ranges
+### Integers
 
-I use C-style type labels. `uint32` means "unsigned integer of 32 bits" (0 ~ 4294967295), `int8` means "(signed) integer of 8 bits" (-128 ~ 127). Bytes are assumed to be 8 bits.
+This document uses C-style type labels. `uint32` means "unsigned integer of 32 bits" (0 ~ 4294967295), `int8` means "(signed) integer of 8 bits" (-128 ~ 127). Bytes are assumed to be 8 bits.
 
-### Number literals
+### Number representation
 
-Unless otherwise specified, literal numbers (like `70015`) are decimal and big-endian ("normal" numbers). For example, `70015` is seventy-thousand and fifteen. Numbers prefixed with `0x` are hexadecimal, which are small-endian on byte level and big-endian on bit level. For example, the Bitcoin mainnet magic number would be written as `0xF9BEB4D9`, with `0xF9` as the *least* significant byte. Within `0xF9`, `0xF` is the more significant digit: when converted to decimal, `0xF9` = 15 * 16 + 9 = 249.
+Unless otherwise specified, literal numbers (like `70015`) are decimal and big-endian (like "normal" numbers). For example, `70015` is seventy-thousand and fifteen.
+
+Numbers prefixed with `0x` are hexadecimal, which are small-endian on byte level and big-endian on bit level. For example, the Bitcoin mainnet magic number would be written as `0xF9BEB4D9`, with `0xF9` as the *least* significant byte. Within `0xF9`, `0xF` is the more significant digit: when converted to decimal, `0xF9` = 15 * 16 + 9 = 249.
+
+Data read from dumps follows the Bitcoin endianness (small except for IP address and port).
 
 ### Pronouns
-Singular personal pronouns are human, while plural are software:`I` means the author; `you` means the reader; `We` refers to the node you and I are working on; `they` are other nodes run by other people.
+Singular personal pronouns are human; plural are nodes: `I` means the author; `you` means the reader; `we` refers to the software you and I are working on; `they` are other nodes run by other people.
 
 ## 1. Finding Peers
 
-Bitcoin is a p2p software. The first thing we need to do is finding *peers*.
-Peer nodes can send you a list of peers, but to get that, we first need to connect find these peers.
-The current method to bootstrap peer list is to resolve a few hard-coded domains. The A records returned are a list of Bitcoin nodes.
+It is easier to implement the Bitcoin protocol when you have actual nodes running to protocol to test with.
 
-Bitcoin is based on TCP/IP, which means we'll need the **IP address** and **port** of other peers.
-
-The node discovery protocol is documented in:
-https://en.bitcoin.it/wiki/Satoshi_Client_Node_Discovery#DNS_Addresses
+As Bitcoin is based on TCP/IP, we need the **IP addresses** and **ports** of our peers.
 
 ### 1.1 Get list of bootstrap domains
 
@@ -36,20 +39,21 @@ As of 20 August 2018, the list is:
         "seed.bitcoinstats.com",
         "seed.bitcoin.jonasschnelli.ch",
         "seed.btc.petertodd.org",
+        "seed.bitcoin.sprovoost.nl"
 }
 ```
 
 ### 1.2 Name resolution
 
-Just resolve the bootstrapping domains and the `A` records refers to Bitcoin nodes.
+Resolve the bootstrapping domains and the `A` records refers to IP addresses of the Bitcoin peers.
 
-If you don't want to perform this one-off DNS programmatically, you can also manually resolve them and keep the IP list. In total the seven domains yields more than 100 IPs, which are quite sufficient for prototype development.
+If you don't want to perform this one-off DNS programmatically, you can also manually resolve them and save the IP list. In total the seven domains yields more than 100 IPs, which are quite sufficient for prototype development.
 
 DNS resolution cannot tell you the port. However, basically everyone uses `8333` for mainnet and `18333` for testnet. You most likely want to use `8333`.
 
 ### 1.3 Save the list
 
-You'll probably want to save the resolved list on disk and load upon program startup, otherwise you'll need to perform the DNS very time the program is launched.
+You can save the resolved list on disk and load upon program startup, otherwise you'll need to perform the DNS very time the program is launched.
 
 ### Correctness check
 
@@ -59,11 +63,15 @@ Connect to the resolved IPs manually on `8333` (say, `telnet HOST 8333`). If it 
 
 - Skip IPv6 peers. (The majority of nodes are on still IPv4.)
 
+### Reference
+
+https://en.bitcoin.it/wiki/Satoshi_Client_Node_Discovery#DNS_Addresses
+
 ## 2. Connecting with peers
 
 Use a TCP socket to connect to peers on the resolved addresses, you being the client and they being the servers.
 
-Bitcoin Core by default only takes 125 peers, 8 of which are outgoing. So, when the program exits, close the socket nicely. Similarly, if you implement concurrency, be polite and don't connect to too many peers at the some time.
+Bitcoin Core by default only takes 125 peers, 8 of which are outgoing. So, when the program exits, close the socket nicely. Similarly, if you implement concurrent connections, be polite and don't simultaneously connect to too many peers.
 
 ### Correctness check
 
@@ -71,12 +79,12 @@ Use a packet sniffer to check that [TCP handshake](https://en.wikipedia.org/wiki
 
 ### Possible shortcuts
 
-- Ignore incoming connections (as no one would connect to us yet)
+- Ignore incoming connections (as no one would connect to us yet),
 - Connect synchronously and single-threaded; skip concurrency.
 
 ## 3. Version handshake
 
-Here's now version handshake is done:
+To carry out any communication, two peers need to version handshake first. The handshake is performed by client and server sending version and verack messages to each other in this manner:
 
 ```
 client->server: version
@@ -84,11 +92,11 @@ server->client: verack, version
 client->server: verack
 ```
 
-### 3.1 Composing `message`
+### 3.1 Composing `message`s
 
 Bitcoin nodes converse with each other in a format called `message`.
 
-A `message` starts with a `header`, usually followed by `payload`.
+A `message` starts with a `header`, which is usually followed by a `payload`.
 
 Message Header is 24-byte wide:
 ```
