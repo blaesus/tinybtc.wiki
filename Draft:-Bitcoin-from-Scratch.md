@@ -51,7 +51,7 @@ You'll probably want to save the resolved list on disk and load upon program sta
 
 Connect to the resolved IPs manual on 8333. If it connects then you're probably doing it right. Not all IPs addresses are constantly online, though. Try a few to make sure.
 
-### Possible omissions
+### Possible shortcuts
 
 - Skip IPv6 peers. (The majority of nodes are on still IPv4.)
 
@@ -65,7 +65,7 @@ When the program exits, close the socket nicely. Bitcoin servers by default only
 
 Use a packet sniffer to check that TCP ACK is sent back from peers. You should expect no further communication, as Bitcoin servers do not initiate communication: clients need to initiate version handshake.
 
-### Possible omissions
+### Possible shortcuts
 
 - Ignore incoming connections (as no one would connect to us yet)
 
@@ -223,9 +223,10 @@ See https://en.bitcoin.it/wiki/Protocol_documentation#Variable_length_string
 
 Subsequently, more fields are added to the payload. Most amazingly, two men, whose name I shall refrain from mentioning, decided that fixed-width payloads are for kids and added a user-agent field to the payload. As mentioned above, the `user_agent` is a string of variable length, the length of which itself has a variable-width. But hey, I wasn't there in 2011. Who am I to comment?
 
-### Possible omissions
+### Possible shortcuts
 
 - Use SHA256 library written by others
+- Pretend that `var_int` component of user_agent is a always uint8, because most actual user agent string are short. Unfortunately you still need to handle variable string length.
 
 ## 4. Get more peers
 
