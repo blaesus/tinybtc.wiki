@@ -1,4 +1,11 @@
+## Conventions
+
+### Number literals
+
 In this document, unless otherwise specified, literal numbers are decimal and big-endian (like human numbers). For example, 70015 is seventy-thousand and fifteen. All hex literals are prefixed with `0x` and small-endian on byte level and big-endian on bit level. For example, the main-net magic number would be written as 0xF9BEB4D9, with 0xF9 as the *least* significant byte. Within 0xF9, F is the more significant component: when converted to decimal, 0xF9 = 15 * 16 + 9 = 249.
+
+### Pronouns
+I means the author, you means the reader. We are the node you’re working on and they are other nodes run by other people.
 
 ## 1. Finding Peers
 
@@ -6,7 +13,7 @@ Bitcoin is a p2p software. The first thing we need to do is finding *peers*.
 Peer nodes can send you a list of peers, but to get that, we first need to connect find these peers.
 The current method to bootstrap peer list is to resolve a few hard-coded domains. The A records returned are a list of Bitcoin nodes.
 
-Bitcoin is based on TCP/IP protocol which means you'll need the **IP address** and **port** for Bitcoin communication.
+Bitcoin is based on TCP/IP protocol which means we'll need the **IP address** and **port** for Bitcoin communication.
 
 The protocol is documented in:
 https://en.bitcoin.it/wiki/Satoshi_Client_Node_Discovery#DNS_Addresses
@@ -56,11 +63,11 @@ When the program exits, close the socket nicely. Bitcoin servers by default only
 
 ### Correctness check
 
-Use a packet sniffer to check that ACK is sent back. Bitcoin servers do not initiate communication: clients need to initiate version handshake (see below). Therefore, after successful connection, you should expect no further communication.
+Use a packet sniffer to check that TCP ACK is sent back from peers. You should expect no further communication, as Bitcoin servers do not initiate communication: clients need to initiate version handshake.
 
 ### Possible omissions
 
-- Ignore incoming connections (as no one would connect to you yet)
+- Ignore incoming connections (as no one would connect to us yet)
 
 ## 3. Version handshake
 
@@ -74,7 +81,9 @@ client->server: verack
 
 ### 3.1 Composing `message`
 
-A `message` starts with a `header`, which is 24-byte wide:
+Bitcoin nodes converse with each other with messages. A `message` starts with a `header`, mostly followed by payload.
+
+Message Header is 24-byte wide:
 ```
  4-byte magic number,
 12-byte command (null-padded; the longest command is therefore 11 characters),
@@ -84,9 +93,16 @@ A `message` starts with a `header`, which is 24-byte wide:
 
 See https://en.bitcoin.it/wiki/Protocol_documentation#Message_structure
 
-The `header` is usually followed by `payload`. Some messages has no payload (`verack` for example), then `length` is zero and checksum would be `0x5df6e0e2`. `payload` structure varies from command to command.
+The `header` is usually followed by `payload`. Some messages have no payload (`verack` for example), then `length` is zero and checksum would be `0x5df6e0e2`. `payload` structure varies from command to command.
 
 The following sections are about payload generation.
+
+### 3.2 Composing `verack` payload
+
+Version is te first messgage you need to send, but verack may be a better first message to implement for its simplicity.
+
+Composition of verack
+https://en.bitcoin.it/wiki/Protocol_documentation#verack
 
 ### 3.2 Composing `version` payload
 
@@ -130,11 +146,6 @@ This is dump of an actual `version` message (header+payload):
 `version` payload used to be simple in Satoshi's age: a 46-byte fixed width payload.
 
 Subsequently, more fields are added to the payload. Most amazingly, two men, [Amir Taaki and Patrick Strateman](https://github.com/bitcoin/bips/blob/master/bip-0014.mediawiki) decided that fixed-width payload is for kids and added a user-agent field to the payload. The user-agent is a string of variable width, which means you need to store two pieces of data: the length of string and the string itself. As if that is just too straightforward for implementers, the length of the string itself is of variable length. 
-
-### Composing `verack` payload
-
-Composition of verack
-https://en.bitcoin.it/wiki/Protocol_documentation#verack
 
 ## 4. Get more peers
 
@@ -183,4 +194,3 @@ WiredShark
 Bitcoin Core (the official implementation)
 
 ### Useful readings
-
