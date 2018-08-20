@@ -1,0 +1,66 @@
+This guide shows how to implement the Bitcoin protocol from scratch.
+
+Its intended readers are programmers who are familiar with the general ideas of Bitcoin and curious about the implementation details. This document is language-agnostic.
+
+[Conventions](https://github.com/blaesus/diy-bitcoin/wiki/Bitcoin-from-Scratch:-Conventions)
+[Finding Peers](https://github.com/blaesus/diy-bitcoin/wiki/Bitcoin-from-Scratch-_-Finding-Peers)
+[Connecting with Peers](https://github.com/blaesus/diy-bitcoin/wiki/Bitcoin-from-Scratch-_-Connecting-with-peers)
+[Version handshake](https://github.com/blaesus/diy-bitcoin/wiki/Bitcoin-from-Scratch-_-Step-3-_-Version-handshake)
+
+# Remaing chapters...
+
+## 4. Get more peers
+
+`addr` `getaddr`
+
+## 5. Download blocks
+
+## 6. Verify blocks
+
+https://en.bitcoin.it/wiki/Getblocktemplate#How_to_build_merkle_root
+
+### 6.1 Loading genesis
+
+https://en.bitcoin.it/wiki/Genesis_block
+
+## 7. Sending transactions
+
+## 8. Mining
+
+### Correctness check
+
+Mine the genesis block. The actual nonce is `2083236893` (decimal).
+Depending on your performance optimization and hardware, it may take you a few dozens of minutes to compute that.
+
+Alternatively, aim for these three zeros, which are already sufficient for the initial difficulty. The smallest nonce to produce three zeros is`13320040`. Other solutions includes `558947276`, `594109434`, `1078286135` and many others.
+
+## Appendix
+
+### Mundane Topics
+
+#### Endianness
+
+Bitcoin is small-endian, except in encoding IP addresses and port.
+
+Let's say you have 16-bit integer, written 0xABCD, which means, the most significant digit (the digit of greatest power) is A, then B, then C, and D.
+
+We humans use big-endian.
+
+See https://en.wikipedia.org/wiki/Endianness for more information.
+
+#### Serialization and representation
+
+Should you keep a separate memory representation?
+
+### Useful tools
+
+#### WiredShark
+
+#### Bitcoin Core (the official implementation)
+
+### Useful readings
+
+#### Bitcoin 0.0.1 (commit `4405b78d6`)
+
+#### Developer reference
+https://bitcoin.org/en/developer-reference
