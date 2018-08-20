@@ -1,4 +1,4 @@
-In this document, unless otherwise specified, literal numbers are decimal and big-endian (like human numbers). All hex literals are prefixed with `0x` and small-endian. For example, the main-net magic number would be written as 0xF9BEB4D9, with F9 as the *least* significant byte.
+In this document, unless otherwise specified, literal numbers are decimal and big-endian (like human numbers). For example, 70015 is seventy-thousand and fifteen. All hex literals are prefixed with `0x` and small-endian on byte level and big-endian on bit level. For example, the main-net magic number would be written as 0xF9BEB4D9, with F9 as the *least* significant byte. Within F9, F is the more significant component.
 
 ## 1. Finding Peers
 
