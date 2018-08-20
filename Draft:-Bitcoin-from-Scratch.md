@@ -41,9 +41,22 @@ DNS resolution cannot tell you the port. However, basically everyone uses `8333`
 Connect to the resolved IPs manual on 8333. If it connects then you're probably doing it right. Not all IPs addresses are constantly online, though. Try a few to make sure.
 
 ### Possible omissions
+
 - Skip IPv6 peers. (The majority of nodes are on still IPv4.)
 
 ## 2. Connecting with peers
+
+Use a TCP socket to connect to the bootstrapped addresses and ports, you being the client and they being the servers.
+
+When the program exits, close the socket nicely. Bitcoin servers by default only keeps 128 clients.
+
+### Correctness check
+
+Use a packet sniffer to check that ACK is sent back. Bitcoin servers do not initiate communication: clients need to initiate version handshake (see below). Therefore, after successful connection, you should expect no further communication.
+
+### Possible omissions
+
+- Ignore incoming connections (as no one would connect to you yet)
 
 ## 3. Version handshake
 
