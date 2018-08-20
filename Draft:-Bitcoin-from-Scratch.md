@@ -110,9 +110,12 @@ Message Header is 24-byte wide:
 
 ### Parsing and Serialization
 
-Messages need to be serialized into bytes in exact patterns defined by the protocol. Therefore, for each message, you need a pair of functions that transform a byte stream to a language-specific entity (say a struct or object) and to convert back to byte streams to send to peers.
+I ended with three a set of three functions for each payload:
+a constructor*, that creates an entity that represents the payload in memory;
+a *serializer*, that turns the entity into byte streams to be sent to wires / stored in files;
+a *parser*, that reads from byte stream and piece together the memory entity.
 
-There are a lot of redundancy in the parsing and serializing functions.
+The three functions are also needed for message headers (which are shared across different commands).
 
 ### Reference
 https://en.bitcoin.it/wiki/Protocol_documentation#Message_structure
