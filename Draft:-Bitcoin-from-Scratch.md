@@ -4,7 +4,7 @@ Bitcoin is a p2p software. The first thing we need to do is finding *peers*.
 Peer nodes can send you a list of peers, but to get that, we first need to connect find these peers.
 The current method to bootstrap peer list is to resolve a few hard-coded domains. The A records returned are a list of Bitcoin nodes.
 
-Bitcoin is based on TCP/IP protocol which means you'll need the *IP address* and *port* for Bitcoin communication.
+Bitcoin is based on TCP/IP protocol which means you'll need the **IP address** and **port** for Bitcoin communication.
 
 The protocol is documented in:
 https://en.bitcoin.it/wiki/Satoshi_Client_Node_Discovery#DNS_Addresses
