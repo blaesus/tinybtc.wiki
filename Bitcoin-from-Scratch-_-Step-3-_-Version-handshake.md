@@ -208,3 +208,4 @@ Subsequently, more fields are added to the payload. Most amazingly, two men, who
 
 - Use SHA256 library written by others
 - Assume that `var_int` component of user_agent is always a one-byte `uint8`, because most actual user agent string are short. Unfortunately you still need to handle variable string length.
+- Assume small-endian locally (Intel and AMD CPUs are small-endian).
