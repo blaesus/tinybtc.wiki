@@ -16,17 +16,24 @@ Its intended readers are programmers who are familiar with the general ideas of 
 
 `addr` `getaddr`
 
-## 5. Download blocks
+## 5. Initial Block Download (IBD)
+
+To use the blockchain, you need to have all the blocks. The current model of initial block download is called *headers-first*.
+
+Here's how it works.
+
+First, you have a hard-coded genesis block.
 
 5.1 Download headers
 
 `getheaders`
 
 `headers`
-
 https://github.com/bitcoin/bips/blob/master/bip-0152.mediawiki
 
 https://en.bitcoin.it/wiki/Bitcoin_Core_0.11_(ch_5):_Initial_Block_Download
+
+https://bitcoin.org/en/developer-guide#headers-first
 
 `sendheaders` is not a request of data. 
 
@@ -49,6 +56,10 @@ Depending on your performance optimization and hardware, it may take you a few d
 
 Alternatively, aim for these three zeros, which are already sufficient for the initial difficulty. The smallest nonce to produce three zeros is`13320040`. Other solutions includes `558947276`, `594109434`, `1078286135` and many others.
 
+## X. Encryption
+
+https://github.com/bitcoin/bips/blob/master/bip-0151.mediawiki
+
 ## Appendix
 
 ### Mundane Topics
@@ -70,6 +81,12 @@ Should you keep a separate memory representation?
 ### Useful tools
 
 #### WiredShark
+
+Use newer package analyser:
+https://github.com/jnewbery/bitcoin-wireshark
+
+If you're building it on macOS, try this guide:
+https://wiki.wireshark.org/BuildingAndInstalling#macOS
 
 #### Bitcoin Core (the official implementation)
 
