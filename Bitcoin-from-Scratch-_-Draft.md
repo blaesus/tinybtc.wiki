@@ -10,6 +10,8 @@ Its intended readers are programmers who are familiar with the general ideas of 
 
 [Step 3: Version handshake](https://github.com/blaesus/diy-bitcoin/wiki/Bitcoin-from-Scratch-_-Step-3-_-Version-handshake)
 
+[Step 4: Initial block download](https://github.com/blaesus/diy-bitcoin/wiki/Bitcoin-from-Scratch-_-IBD)
+
 # Remaing chapters...
 
 ## Extended handshake?
