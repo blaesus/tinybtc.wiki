@@ -16,14 +16,16 @@ Its intended readers are programmers who are familiar with the general ideas of 
 
 ## Extended handshake?
 
-After verack:
+After verack, Bitcoin Core emits the following commands:
+```
 geraddr
 sendheaders
 sendcmpct1
-sendcmpc2
+sendcmpct2
 ping
 getheaders
 feefilter
+```
 
 ## 4. Get more peers
 
