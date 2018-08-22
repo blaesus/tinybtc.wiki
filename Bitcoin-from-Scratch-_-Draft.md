@@ -18,6 +18,18 @@ Its intended readers are programmers who are familiar with the general ideas of 
 
 ## 5. Download blocks
 
+5.1 Download headers
+
+`getheaders`
+
+`headers`
+
+https://github.com/bitcoin/bips/blob/master/bip-0152.mediawiki
+
+https://en.bitcoin.it/wiki/Bitcoin_Core_0.11_(ch_5):_Initial_Block_Download
+
+`sendheaders` is not a request of data. 
+
 ## 6. Verify blocks
 
 https://en.bitcoin.it/wiki/Getblocktemplate#How_to_build_merkle_root
