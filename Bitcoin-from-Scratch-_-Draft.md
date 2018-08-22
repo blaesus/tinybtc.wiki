@@ -12,6 +12,17 @@ Its intended readers are programmers who are familiar with the general ideas of 
 
 # Remaing chapters...
 
+## Extended handshake?
+
+After verack:
+geraddr
+sendheaders
+sendcmpct1
+sendcmpc2
+ping
+getheaders
+feefilter
+
 ## 4. Get more peers
 
 `addr` `getaddr`
