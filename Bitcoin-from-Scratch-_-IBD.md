@@ -1,18 +1,31 @@
-To use the blockchain, we need to have all the blocks. The current model of initial block download is called *headers-first*.
-
-Here's how it works.
+To use the blockchain, we need to have all the blocks. The modern model of initial block download is called *headers-first*. We start synchronization with downloading the block headers (not to be confused with message headers). Only when we obtain the headers of the whole current blockchain, do we start downloading transactions.
 
 First, you have a hard-coded genesis block.
 
-5.1 Download headers
+## 5.1 Download headers
 
-`getheaders`
+### Composing `getheaders`
 
-`headers`
-https://github.com/bitcoin/bips/blob/master/bip-0152.mediawiki
+The first `getheaders` request we would want to send, having only genesis block, is like this:
+
+```
+0000   f9 be b4 d9 67 65 74 68 65 61 64 65 72 73 00 00
+0010   45 00 00 00 84 f4 95 8d 7f 11 01 00 01 6f e2 8c
+0020   0a b6 f1 b3 72 c1 a6 a2 46 ae 63 f7 4f 93 1e 83
+0030   65 e1 5a 08 9c 68 d6 19 00 00 00 00 00 00 00 00
+0040   00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+0050   00 00 00 00 00 00 00 00 00 00 00 00 00
+```
+
+### Analysing `headers`
+
+If you are doing it right, you should be receiving `headers` response.
+
+### `sendheaders`
+
+Unlike `getheaders`, `sendheaders` is not a request for data. It is an instruction to peers to indicate our preferences for relayed data.
+
+### References
 
 https://en.bitcoin.it/wiki/Bitcoin_Core_0.11_(ch_5):_Initial_Block_Download
-
-https://bitcoin.org/en/developer-guide#headers-first
-
-`sendheaders` is not a request of data. 
+https://github.com/bitcoin/bips/blob/master/bip-0152.mediawiki
