@@ -29,3 +29,7 @@ Unlike `getheaders`, `sendheaders` is not a request for data. It is an instructi
 
 https://en.bitcoin.it/wiki/Bitcoin_Core_0.11_(ch_5):_Initial_Block_Download
 https://github.com/bitcoin/bips/blob/master/bip-0152.mediawiki
+
+## 5.2 Verifying headers (building the blockchain!)
+
+https://bitcoin.stackexchange.com/questions/5838/how-is-difficulty-calculated
