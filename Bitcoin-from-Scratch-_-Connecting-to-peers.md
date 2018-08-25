@@ -14,3 +14,4 @@ No further communication is epxected after TCP handshake, as Bitcoin servers wai
 
 - Ignore incoming connections (as no one would connect to us yet),
 - Connect to only one server at one time, so that you don't need concurrency mechanisms.
+- Skip subnet segregation (you’re not supposed to connect to multiple IPs of the same /16 subnet to prevent connecting to only malicious nodds)
