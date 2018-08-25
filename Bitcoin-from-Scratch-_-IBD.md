@@ -34,3 +34,6 @@ https://github.com/bitcoin/bips/blob/master/bip-0152.mediawiki
 
 https://en.bitcoin.it/wiki/Protocol_rules
 https://bitcoin.stackexchange.com/questions/5838/how-is-difficulty-calculated
+
+### The 2015 off-by-one bug
+https://www.reddit.com/r/btc/comments/7etyqa/satoshis_bitcoin_difficulty_adjustment_bug/dq7iahc/
