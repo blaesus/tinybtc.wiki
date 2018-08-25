@@ -37,3 +37,11 @@ https://bitcoin.stackexchange.com/questions/5838/how-is-difficulty-calculated
 
 ### The 2015 off-by-one bug
 https://www.reddit.com/r/btc/comments/7etyqa/satoshis_bitcoin_difficulty_adjustment_bug/dq7iahc/
+
+## Correction check
+
+The first retarget that changes the target happens between
+node
+00000000984f962134a7291e3693075ae03e521f0ee33378ec30a334d860034b
+and
+000000004f2886a170adb7204cb0c7a824217dd24d11a74423d564c4e0904967
