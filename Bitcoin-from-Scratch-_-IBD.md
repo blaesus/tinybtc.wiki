@@ -45,3 +45,7 @@ node
 00000000984f962134a7291e3693075ae03e521f0ee33378ec30a334d860034b
 and
 000000004f2886a170adb7204cb0c7a824217dd24d11a74423d564c4e0904967
+
+### References
+https://en.bitcoin.it/wiki/Difficulty
+https://en.bitcoin.it/wiki/Target
