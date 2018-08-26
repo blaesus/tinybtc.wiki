@@ -39,6 +39,9 @@ https://bitcoin.stackexchange.com/questions/5838/how-is-difficulty-calculated
 
 Maximize significant digits.
 
+Some different representations are the same value:
+`0x1ab90018` and `0x001ab917`
+
 ### The 2015 off-by-one bug
 https://www.reddit.com/r/btc/comments/7etyqa/satoshis_bitcoin_difficulty_adjustment_bug/dq7iahc/
 
