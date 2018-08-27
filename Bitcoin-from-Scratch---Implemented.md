@@ -1,5 +1,3 @@
-# Bitcoin from Scratch
-
 This guide shows how to implement the Bitcoin protocol from scratch.
 
 Its intended readers are programmers who are familiar with the general ideas of Bitcoin and curious about the implementation details. This document is language-agnostic.
@@ -20,11 +18,20 @@ Its intended readers are programmers who are familiar with the general ideas of 
 
 As Bitcoin is a peer-to-peer protocol, it is easier to start implementation with finding peers, which can be used as standards for future development. Bitcoin is based on **TCP/IP**: we need peers' **IP addresses** and **ports**.
 
+### 1.0 The concept of "network"
+
+There are multiple "networks" (i.e. sets of machines) that runs the Bitcoin protocol. The primary one is called `mainnet`. There is also a `testnet` and `testnetv3`. Bitcoin programs on `testnetv3` could be the same as the one that runs on `mainnet`, but the peers would be working on two blockchains. Networks are separated by a few parameters, including: 
+1. "magic number" that prepends every peer-to-peers messages and,
+2. genesis block, which as a initial hash determines the validity of all other blocks,
+3. default port number.
+
+The parameters included in this guide is for `mainnet` unless otherwise specified.
+
 ### 1.1 Get list of bootstrapping domains
 
-Generally, peer addresses come from other peers. But obviously we need to first connect to some peers to achieve that. This process is called node discovery or bootstrapping.
+Bitcoin is decentralised and generally you obtain peer lists from peers. However we need to have an initial list of peers to begin with. We need to bootstrap our knowledge of protocol peers.
 
-The current bootstrapping strategy is for clients to resolve a list of domain names. One such list can be found in Bitcoin core's [chainparams.cpp](https://github.com/bitcoin/bitcoin/blob/master/src/chainparams.cpp). (Search for `vSeeds.emplace_back`.)
+The current default method is for to resolve a list of hardcoded domain names. One such list can be found in Bitcoin core's [chainparams.cpp](https://github.com/bitcoin/bitcoin/blob/master/src/chainparams.cpp). (Search for `vSeeds.emplace_back`.)
 
 As of 20 August 2018, the bootstrapping domains are:
 
@@ -40,9 +47,9 @@ As of 20 August 2018, the bootstrapping domains are:
 
 ### 1.2 Domain resolution
 
-Resolve the bootstrapping domains and the `A` records refers to IP addresses of the Bitcoin peers.
+Resolve the bootstrapping domains and the returned `A` records are IP addresses of peers.
 
-DNS resolution cannot tell us the port of a peer. Basically everyone uses `8333` for mainnet and `18333` for testnet. You most likely want to use `8333`.
+As for port, you can assume that most of the peers uses `8333`.
 
 ### 1.3 Save the list
 
@@ -50,11 +57,13 @@ You can save the resolved list on disk and load upon program startup, otherwise 
 
 ### Correctness check
 
-Connect to the resolved IPs manually on `8333` (say, `telnet HOST 8333`). If it connects then you're probably doing it right. Nodes are not constantly online, though. Try a few to make sure. If you're doing this with a library that takes addresses and ports in binary formats, pay attention to endianness. Also, make sure that your firewall/local ISP allow traffic to 8333 (see if the official implementation works).
+Connect to the resolved IPs manually on `8333` (say, `telnet 1.2.3.4 8333`). If it connects then you're probably doing it right. Nodes are not constantly online, though. Try a few to make sure.
+
+If you're doing this with a library that takes addresses and ports in binary formats, pay attention to _endianness_. Also, make sure that your firewall/local ISP allow traffic to 8333 (can be confirmed by observing the official implementation).
 
 ### Possible shortcuts
-- Resolve names manually, so that you don't have to perform the one-off DNS.
-- Hard-code peer list (in IP address) so that you can avoid touching file IO.
+- Resolve names manually, so that you don't have to code DNS.
+- Hard-code peer list in program so that you can avoid touching file IO for save/load.
 - Skip IPv6 peers. (The majority of nodes are on still IPv4.)
 
 ### Reference
@@ -63,27 +72,27 @@ https://en.bitcoin.it/wiki/Satoshi_Client_Node_Discovery#DNS_Addresses
 
 ## 2. Connecting with peers
 
-After obtaining a list of peers’ addresses, we need to connect to peers via TCP, we being the client and they being the servers.
+After obtaining a list of peers, we need to connect to peers via TCP, we being the client and they being the servers.
 
-Bitcoin Core by default only takes 125 peers, 8 of which are outgoing. To conserve socket slots of perts, close the sockets nicely when your program exits. If you implement concurrent connections, don't connect to too many peers at the same time.
+Note that Bitcoin Core (our most likely peer) by default only takes 125 peers, 8 of which are outgoing. To conserve socket slots of peers, close the sockets nicely when your program exits. If you implement concurrent connections, don't connect to too many peers at the same time.
 
 ### Correctness check
 
-Depending on the exact manner of you impelmentation of networking, your program probably receive a signal about whether the connection is successful.
+Your networking library would probably notify your program when the TCP connection is established.
 
 Alternatively, use a packet sniffer to check that [TCP handshake](https://en.wikipedia.org/wiki/Transmission_Control_Protocol#CONNECTION-ESTABLISHMENT) is performed on the remote 8333 port.
 
-No further communication is epxected after TCP handshake, as Bitcoin servers waits for clients to greet with `version` first (see the version handshake section).
+No further communication is expected after TCP handshake, as Bitcoin servers waits for clients to greet with `version` first (see the version handshake section).
 
 ### Possible shortcuts
 
-- Ignore incoming connections (as no one would connect to us yet),
-- Connect to only one server at one time, so that you don't need concurrency mechanisms.
-- Skip subnet segregation (you’re not supposed to connect to multiple IPs of the same /16 subnet to prevent connecting to only malicious nodds)
+- Ignore incoming connections (as no one would connect to us yet)
+- Connect to only one server at one time, so that you don't need concurrency
+- Skip subnet segregation (you’re not supposed to connect to multiple IPs of the same /16 subnet, to prevent connecting to only malicious nodes)
 
 ## 3. Version handshake
 
-To carry out any communication, two peers first need to shake hands to confirm acceptance of each others' protocol version. The handshake is performed by client and server sending `version` and `verack` messages to each other in this manner:
+To carry out any communication, two peers first need to shake hands to confirm acceptance of each others' protocol. The handshake is performed by client and server sending `version` and `verack` messages to each other in this manner:
 
 ```
 client->server: version
@@ -101,10 +110,10 @@ Message Header is 24-byte wide:
 ```
 bytes | content
 ------------------------------------
-  4   | magic number,
- 12   | command (ascii encoded, null-padded), 
-  4   | payload length,
-  4   | payload checksum (First 4 bytes of sha256(sha256(payload)),
+  4   | magic number
+ 12   | command (ascii encoded into bytes),
+  4   | payload length
+  4   | payload checksum (First 4 bytes of sha256(sha256(payload))
 ```
 
 `payload` structure varies from command to command. The following sections are about `payload` generation.
@@ -115,19 +124,19 @@ For each message type, there are two formats: you'll need *byte streams* to comm
 
 So basically you'll need to write a set of three functions for each type of payload:
 a constructor*, that creates an entity that represents the payload in memory;
-a *serializer*, that turns the entity into byte streams to be sent to wires / stored in files;
+a *serializer*, that turns the entity into byte streams to be sent to wires (or stored in files);
 a *parser*, that reads from byte stream and piece together the memory entity.
 
-The three functions are also needed for message headers (which are shared across different commands).
+Message headers are structured identically for all payloads. You only need one set of constructor-serializer-parser for message headers.
 
-When receiving a byte stream, first the message header parser is called to determine its command. Then the payload parser is called to reload the payload (if there is one).
+When receiving a byte stream, first the message header parser is called to determine its type (command) and payload length. Then the payload parser is called to turn the bytes into a memory representation.
 
 ### Reference
 https://en.bitcoin.it/wiki/Protocol_documentation#Message_structure
 
-### 3.2 Composing `verack` message
+### 3.2 Making `verack` message
 
-verack is simple and more suitable as the first messgage to implement. It has only a message header and no payload.
+`verack` is only a message header and has no payload: a simple message suitable for the first message to implement.
 
 Here is a dump of a `verack` message, which is identical for any node on the mainnet.
 
@@ -142,34 +151,39 @@ Here is a dump of a `verack` message, which is identical for any node on the mai
 
 `00 00 00 00` is payload length (0)
 
-`5d f6 e0 e2` is the checksum of empty data (sha256(sha256(""))
+`5d f6 e0 e2` is the checksum of empty data (`first 4 bytes of sha256(sha256("")`)
 
-## Correctness check
+#### Correctness check
 
-Use `verack` message maker to produce a message entity. Use the serializer to turn it into a byte stream. Check that it is identical to above. Then use the parser to parse it into an entity and confirm that it has correct magic, command, payload length, and checksum.
+Use `verack` message constructor to produce a message entity. Then use the serializer to turn it into a byte stream. Compare it with the model above. Then use the parser to parse it into an entity and confirm that it has correct magic, command, payload length, and checksum.
 
-## Reference
+#### Reference for verack
+
 https://en.bitcoin.it/wiki/Protocol_documentation#verack
 
 ### 3.3 Composing `version` payload
 
-Structure of a `version` payload is as follows:
+After implementing the simple `verack`, you can start working on the rather complex `version` message.
+
+`version` header has a structure is identical to that of `verack`.
+
+`version` payload is structured as follows:
 
 ```
  bytes | content
 ----------------------------------------------------
-  4    | version – protocol version of us (70015 is the newest as of August 2018)
-  8    | services – bits to signal capability of us
-  8    | timestamp – time of the message
+  4    | version – protocol version of us (you can use decimal 70015)
+  8    | services – our capabilities as a peer (use 1)
+  8    | timestamp – time of the message (UNIX style)
  26    | addr_recv – recipient of the message, which is a net_addr structre (see below)
  26    | addr_from – sender, also a net_addr
-  8    | nonce – random number
+  8    | nonce – random number (generated by sender)
  var   | user_agent – similar to browser user-agent strings, a var_str (see below)
-  4    | start_height – of the last block known to us (when in doubt, set to 0)
-  1    | relay – whether they should relay new transactions to us (when in doubt, set to 1)
+  4    | start_height – of the last block known to us (use 0 for now)
+  1    | relay – whether they should relay new transactions to us (use 1)
 ```
 
-This is dump of an actual `version` message (header+payload):
+This is dump of an actual `version` message (header + payload):
 
 ```
 0000   f9 be b4 d9 76 65 72 73 69 6f 6e 00 00 00 00 00
@@ -188,9 +202,9 @@ Header:
 
 `76 65 72 73 69 6f 6e 00 00 00 00 00` is command (v-e-r-s-i-o-n) ,
 
-`66 00 00 00` is payload length (102),
+`66 00 00 00` is length of payload (102),
 
-`7d 02 12 ce` is checksum of payload
+`7d 02 12 ce` is checksum of payload (`first 4 bytes of sha256(sha256(the 102 bytes)`)
 
 Payload:
 
@@ -203,36 +217,40 @@ Payload:
 `0d 04 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 ff ff 4a 67 14 f5 20 8d` is a net_addr structure that describes the recipient, in which:
 
 - `0d 04 00 00 00 00 00 00` are the service bits,
-- `00 00 00 00 00 00 00 00 00 00 ff ff 4a 67 14 f5` is the IP address (74.103.20.245, encoded into 16 bytes),
-- `20 8d` is port (8333. 0x20 is the more significant byte).
+- `00 00 00 00 00 00 00 00 00 00 ff ff 4a 67 14 f5` is the IP address (`74.103.20.245`, encoded into 16 bytes),
+- `20 8d` is port (8333. `0x20` is the more significant byte).
 
-`0d 04 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00` is also a net_addr, but about the sender. Except for service bits, IP and port are zeros possibly because the sender does not have a public IP.
+`0d 04 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00` is also a net_addr, but of the sender. A probably reason for IP and port being only zeros is that the sender does not have a public IP.
 
-`b5 61 03 e7 7f b2 48 21` is the random nonce
+`b5 61 03 e7 7f b2 48 21` is the random nonce.
 
-`10 2f 53 61 74 6f 73 68 69 3a 30 2e 31 36 2e 32 2f` is the user_agent, which is a `var_str`. The initial byte, `0x10` (16) represents the length of the user agent string. The next 16 bytes are the user agent encoded in ASCII ("/Satoshi:0.16.2/").
+`10 2f 53 61 74 6f 73 68 69 3a 30 2e 31 36 2e 32 2f` is the user_agent, which is a `var_str`. The initial byte, `0x10` (16) represents the length of the user agent string. The next 16 bytes are the user agent string encoded in ASCII (`/Satoshi:0.16.2/`).
 
-`b1 33 08 00` is the block height.
+`b1 33 08 00` (537521) is the index of the latest block known to the sender.
 
 `01` is relay flag, which is turned on.
 
-#### Reference
+#### Reference for version
+
 https://en.bitcoin.it/wiki/Protocol_documentation#version
 
-### Composing `net_addr` structure
+### 3.4 Composing `net_addr` structure
 
 `net_addr`, or Network Address, represents a peer and its capabilities.
 
 It has 26 bytes:
 
 ```
- 8-byte services
-16-byte IP address
- 2-byte port
+ bytes | content
+-----------------------------------
+  8    | services, a bitmap
+ 16    | IP address
+  2    | port
 ```
 
-IP addresses and port are encoded in big-endian. IPv4 address is [mapped to IPv6 format](https://en.wikipedia.org/wiki/IPv6#IPv4-mapped_IPv6_addresses) – 10 bytes of zeros, 2 bytes of `0xFF`, then the IPv4 address itself.
-For example, IPv4 `138.68.93.0` would be mapped to IPv6 `::ffff:138.68.93.0`, serialized as:
+IP addresses and port are encoded in **big-endian**.
+
+IPv4 address is [mapped to IPv6 format](https://en.wikipedia.org/wiki/IPv6#IPv4-mapped_IPv6_addresses) – 10 bytes of zeros, 2 bytes of `0xFF`, then the IPv4 address itself. For example, IPv4 `138.68.93.0` would be mapped to IPv6 `::ffff:138.68.93.0`, serialized as:
 ```
 0000 0000 0000 0000 0000 ffff 8a44 5d00
 ```
@@ -241,17 +259,17 @@ For example, IPv4 `138.68.93.0` would be mapped to IPv6 `::ffff:138.68.93.0`, se
 
 Rather vaguely, the documentation indicates that `net_addr` may contain a preceding "time" field, which is absent in `version` payload. Actually, `net_addr` structure is only used in two types of payloads: `version` and `addr`. In `version`, the `net_addr` data are not preceded with timestamps; in `addr`, there are timestamps. I personally conceptualize that the timestamp is a separate piece of data external to `net_addr`.
 
-Notice that,  DNS bootstrapping only provides IP addresses, lacking services and port information. The servers would send those information back in a `version` during a handshake.
+Notice: DNS bootstrapping only provides IP addresses, lacking services and port information. The servers would send those information back in a `version` during a handshake.
+
+#### Reference for net_addr
 
 See https://en.bitcoin.it/wiki/Protocol_documentation#Network_address
 
-### Composing `var_int` structure
+### 3.5 Composing `var_int` structure
 
 `var_int` of variable-length integers, are an encoding of uint64 integers, so that smaller values are short.
 
-The protocol documents this fairly well:
-
-Assume that the actual value `x` is `0x GG HH II JJ KK LL MM PP` (it can be shorter with less bytes).
+For example, assume that the value of `x` is `0x GG HH II JJ KK LL MM PP` (`GG`, `HH`, and friends could be zeros).
 
 ```
 value range               | byte representation          | byte count
@@ -262,63 +280,92 @@ value range               | byte representation          | byte count
 0xFFFFFFFF < x            | FF GG HH II JJ KK LL MM PP   | 9
 ```
 
-The `var_int` parser need to read the first byte to determine how to interpret the following bytes.
+The `var_int` parser need to read the first byte, then determines how many bytes to continue reading.
 
-See https://en.bitcoin.it/wiki/Protocol_documentation#Variable_length_integer
+#### Reference for var_int
 
-### Composing `var_str` structure
+https://en.bitcoin.it/wiki/Protocol_documentation#Variable_length_integer
 
-`var_str`, or variable-length strings, are strings of variable length, with length encoded in `var_int`.
+### 3.6 Composing `var_str` structure
+
+`var_str`, or variable-length strings, are strings of variable length, with length encoded in `var_int` (i.e. the length itself is of variable length).
 
 ```
-variable-width length, a var_int
-variable-width data, the string
+ bytes | content
+-------------------------------------
+  var  | length of string, a var_int
+  var  | the string itself
 ```
 
 `user_agent` field in `version` is one such string.
 
-string data are not `NULL`-terminated, size having been indicated by the `length` field.
+`string` data are not `NULL`-terminated.
 
-See https://en.bitcoin.it/wiki/Protocol_documentation#Variable_length_string
+#### Reference for var_str
 
-#### SIDE: Why is it so complicated just to shake hand?
+https://en.bitcoin.it/wiki/Protocol_documentation#Variable_length_string
 
-Because you are late.
+### 3.7 Calculating checksum
 
-`version` payload used to be simple in Satoshi's age: a 46-byte fixed width payload (the first four fields).
+Payload checksum is a 4-byte data:
+```
+checksum = first-4-bytes(sha256(sha256(payload)))
+```
 
-Subsequently, more fields are added to the payload. Most amazingly, two men, whose name I shall refrain from mentioning, felt that fixed-width payloads were for kids and added the user-agent field to `version`, to advertise node's software type. As mentioned above, the `user_agent` is a string of variable length, the length of which has variable width itself.
+### 3.8 Calculating SHA256
+
+SHA256 is a hash function belonging to the SHA2 family.
+
+Bitcoin generally use "double sha256" for hashing: sha256(sha256(data))
+
+#### Reference for SHA256
+
+https://en.wikipedia.org/wiki/SHA-2
 
 ### Possible shortcuts
 
-- Use SHA256 library written by others
 - Assume that `var_int` component of user_agent is always a one-byte `uint8`, because most actual user agent string are short. Unfortunately you still need to handle variable string length.
-- Assume small-endian locally (Intel and AMD CPUs are small-endian).
+- Assume small-endianness locally (Intel and AMD CPUs are small-endian).
+- Use SHA256 library written by others
 
-## Extended handshake?
+## 4. Managing Peers 
 
-After verack, Bitcoin Core emits the following commands:
-```
-geraddr
-sendheaders
-sendcmpct1
-sendcmpct2
-ping
-getheaders
-feefilter
-```
+After handshake, we can ask for peers that replace the ones generated from DNS.
+Though you can skip this whole section.
 
-## 4. Get more peers
+### 4.1 Making `getaddr`
 
-`addr` `getaddr`
+### 4.2 Making `addr`
+
+#### Reference for `addr`
+
+### 4.3 Peer relay
+
+https://en.bitcoin.it/wiki/Satoshi_Client_Node_Discovery#Address_Relay
+
+### 4.3 Managing local peer list
+
+You can implement your own strategy for peer management.
+
+Some strategies used by Bitcoin Core:
+
+1. If we know more than 1000 peers, periodically, old peers (whose last connection (from us or other peers) is older than 14 days) are removed from peer list;
+2. Addresses obtained from DNS has a timestamp of 0 and are most likely removed;
+3. If we know less than 1000 peers, upon handshake, we send a `getaddr` to a peer to ask for more.
 
 ## 5. Initial block download (IBD)
 
-To use the blockchain, we need to have all the blocks. The modern model of initial block download is called *headers-first*. We start synchronization with downloading the block headers (not to be confused with message headers). Only when we obtain the headers of the whole current blockchain, do we start downloading transactions.
+To use the blockchain, we need to have all the blocks.
+
+The modern model of initial block download is called *headers-first*. We start synchronization with downloading the block headers (not to be confused with message headers). Only when we obtain the headers of the whole current blockchain, do we start downloading transactions.
 
 First, you have a hard-coded genesis block.
 
-### 5.1 Download headers
+### 5.1 Download block payload headers
+
+Basically, you send `getheaders` indicating hashes of your latest known headers. Peers would send you up to 2000 headers. Then you send a update `getheaders`. Until your block height are the same as the peer.
+
+Do not confuse headers of block payload (usually called just `headers`) with headers of messages. Message headers are 24 bytes and block payload headers are 80 bytes.
 
 #### Composing `getheaders`
 
@@ -346,10 +393,11 @@ Unlike `getheaders`, `sendheaders` is not a request for data. It is an instructi
 https://en.bitcoin.it/wiki/Bitcoin_Core_0.11_(ch_5):_Initial_Block_Download
 https://github.com/bitcoin/bips/blob/master/bip-0152.mediawiki
 
-### 5.2 Verifying blocks and transactions
+### 5.2 Validating headers
 
-https://en.bitcoin.it/wiki/Protocol_rules
-https://bitcoin.stackexchange.com/questions/5838/how-is-difficulty-calculated
+### Retartging
+
+Every 2016 blocks, the target bits are recalculated from the previous 2015 blocks.
 
 #### Target
 
@@ -359,9 +407,15 @@ You probably want to use OpenSSL's implementation of BIGNUM, as did the official
 
 The official algorithm does not "maximize significant digits". `0xaabb001d` could be the official representation, even if `0xaabbcc1e` retains more information.
 
+#### Difficulty
+
+Difficulty is a concept not necessary for implementation. It is just d = dMax / ratio.
+
+However, sometimes `difficulty` is used as a synonym of `target`.
+
 #### The 2015 off-by-one bug
 
-Basically, when you retarget, you look by 2015 blocks, rather than 2016 blocks, as would be indicated by the wording. However, the period of retarget correct at every 2016 blocks.
+Basically, when you retarget, you look back by 2015 blocks, rather than 2016 blocks, as would be indicated by the wording. The period of retarget is correct at every 2016 blocks.
 
 For example, after block #2015 (the 2016th block) is generated, you should adjust target.
 To calculate the target, you DO NOT use (t2015 - t0), instead, you use (t2015 - t1), ignoring t0.
@@ -380,21 +434,26 @@ node
 and
 000000004f2886a170adb7204cb0c7a824217dd24d11a74423d564c4e0904967
 
-### References
+### References for targeting
 https://en.bitcoin.it/wiki/Difficulty
 https://en.bitcoin.it/wiki/Target
 
-## 6. Verify blocks
-
-https://en.bitcoin.it/wiki/Getblocktemplate#How_to_build_merkle_root
+## 6. Validating transactions and blocks
 
 ### 6.1 Loading genesis
 
 https://en.bitcoin.it/wiki/Genesis_block
 
+#### References for validation
+
+https://en.bitcoin.it/wiki/Protocol_rules
+https://bitcoin.stackexchange.com/questions/5838/how-is-difficulty-calculated
+
 ## 7. Sending transactions
 
 ## 8. Mining
+
+https://en.bitcoin.it/wiki/Getblocktemplate#How_to_build_merkle_root
 
 ### Correctness check
 
@@ -483,4 +542,4 @@ Singular personal pronouns are human; plural are nodes: `I` means the author; `y
 
 ### Terminology
 
-`Node`s and `peer`s are synonyms. There are other programming speaking the Bitcoin protocol. Byte streams are a series of bytes.
+`Node`s and `peer`s are synonyms. There are programs speaking the Bitcoin protocol. Byte streams are a series of bytes.
