@@ -76,17 +76,37 @@ Should you keep a separate memory representation?
 
 #### WiredShark
 
-Use newer package analyser:
-https://github.com/jnewbery/bitcoin-wireshark
+Wireshark is very useful in that it has a built-in "dissector" for Bitcoin packets.
 
-If you're building it on macOS, try this guide:
+The release on the [official website](https://www.wireshark.org/) is quite old as of writing, and the dissector cannot handle new packets such as `sendcompt`. I put together a [newer dissector](https://github.com/blaesus/bitcoin-wireshark) based on (https://github.com/jnewbery/bitcoin-wireshark) that does handle the new packets.
+
+If you're building WireShark on macOS, try this guide:
 https://wiki.wireshark.org/BuildingAndInstalling#macOS
 
 #### Bitcoin Core (the official implementation)
 
-### Useful readings
+Combined with Wireshark, [Bitcoin Core](https://bitcoin.org/en/download) acts as a reliable source of update and well-formed Bitcoin packets.
 
-#### Bitcoin 0.0.1 (commit `4405b78d6`)
+### Useful references
 
-#### Developer reference
-https://bitcoin.org/en/developer-reference
+#### Bitcoin 0.0.1
+
+Bitcoin 0.0.1 is the first version of Bitcoin released by Satoshi. This is not the first commit of https://github.com/bitcoin/bitcoin, which is already 0.1.5.
+
+I have a mirror of Bitcoin 0.0.1: https://github.com/blaesus/bitcoin-0.0.1
+
+#### Bitcoin Wiki
+
+https://en.bitcoin.it/wiki/Main_Page
+
+It is usually quite thorough and accurate, especially regarding foundational features. On newer features and alternations of the protocol, however, it is sometimes convoluted.
+
+#### Bitcoin StackExchange
+
+https://bitcoin.stackexchange.com/
+
+A useful companion to the Bitcoin Wiki. When there is a QA on a specific topic, Bitcoin.SE is often clearer and deeper than Bitcoin Wiki.
+
+#### Bitcoin Core (the current code)
+
+Let me be honest, I can't quite trace the codebase, and rarely did I ever figure something out from reading the codebase. But this is the ultimate reference.
