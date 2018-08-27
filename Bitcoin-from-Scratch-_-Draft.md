@@ -76,7 +76,7 @@ Should you keep a separate memory representation?
 
 #### WiredShark
 
-Wireshark is very useful in that it has a built-in "dissector" for Bitcoin packets.
+Wireshark is a packet sniffer, which has a built-in "dissector" for Bitcoin packets that tells you exactly what each byte means.
 
 The release on the [official website](https://www.wireshark.org/) is quite old as of writing, and the dissector cannot handle new packets such as `sendcompt`. I put together a [newer dissector](https://github.com/blaesus/bitcoin-wireshark) based on (https://github.com/jnewbery/bitcoin-wireshark) that does handle the new packets.
 
