@@ -1,3 +1,5 @@
+# Bitcoin from Scratch
+
 This guide shows how to implement the Bitcoin protocol from scratch.
 
 Its intended readers are programmers who are familiar with the general ideas of Bitcoin and curious about the implementation details. This document is language-agnostic.
@@ -6,15 +8,13 @@ Its intended readers are programmers who are familiar with the general ideas of 
 
 [Conventions for this guide](#conventions)
 
-[Step 1: Finding Peers](https://github.com/blaesus/diy-bitcoin/wiki/Bitcoin-from-Scratch-_-Finding-Peers)
+[Step 1: Finding Peers](#1-finding-peers)
 
-[Step 2: Connecting with Peers](https://github.com/blaesus/diy-bitcoin/wiki/Bitcoin-from-Scratch-_-Connecting-with-peers)
+[Step 2: Connecting with Peers](#2-connecting-with-peers)
 
-[Step 3: Version handshake](https://github.com/blaesus/diy-bitcoin/wiki/Bitcoin-from-Scratch-_-Step-3-_-Version-handshake)
+[Step 3: Version handshake](#3-version-handshake)
 
-[Step 4: Initial block download](https://github.com/blaesus/diy-bitcoin/wiki/Bitcoin-from-Scratch-_-IBD)
-
-# Remaing chapters...
+[Step 4: Initial block download](#5-initial-block-download-ibd)
 
 ## 1. Finding Peers
 
