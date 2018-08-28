@@ -1,6 +1,8 @@
 This guide shows how to implement the Bitcoin protocol from scratch.
 
-Its intended readers are programmers who are familiar with the general ideas of Bitcoin and curious about the implementation details. This document is language-agnostic.
+Its intended readers are programmers who are familiar with the [general ideas of Bitcoin](https://bitcoin.org/bitcoin.pdf) and curious about the implementation details. This document is language-agnostic.
+
+This is a **work in progress** and later sections contains unfinished drafts. I'll update the guide while I figure out the remaining parts of Bitcoin.
 
 ## Table of contents
 
