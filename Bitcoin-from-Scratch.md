@@ -4,15 +4,20 @@ Its intended readers are programmers who are familiar with the general ideas of 
 
 ## Table of contents
 
-[Conventions for this guide](#conventions)
-
 [Step 1: Finding Peers](#1-finding-peers)
 
 [Step 2: Connecting with Peers](#2-connecting-with-peers)
 
 [Step 3: Version handshake](#3-version-handshake)
 
-[Step 4: Initial block download](#5-initial-block-download-ibd)
+[Step 4: Manage peers](#4-managing-peers)
+
+[Step 5: Initial block download](#5-initial-block-download-ibd)
+
+[Appendix](#appendix)
+- [Conventions for this guide](#conventions)
+- [About byte-order](#about-byte-order)
+- [Useful tools](#useful-tools)
 
 ## 1. Finding Peers
 
@@ -328,7 +333,9 @@ https://en.wikipedia.org/wiki/SHA-2
 - Assume small-endianness locally (Intel and AMD CPUs are small-endian).
 - Use SHA256 library written by others
 
-## 4. Managing Peers 
+## 4. Managing Peers
+
+`TODO`
 
 After handshake, we can ask for peers that replace the ones generated from DNS.
 Though you can skip this whole section.
@@ -355,21 +362,47 @@ Some strategies used by Bitcoin Core:
 
 ## 5. Initial block download (IBD)
 
-To use the blockchain, we need to have all the blocks.
+To verify validity of new transactions, we need to be aware of all previous verified transactions. Verified transactions are stored and transported in a format called `block`, which is also the payload format of `block` message. That means to have all the transactions, we need to download all the blocks.
 
-The modern model of initial block download is called *headers-first*. We start synchronization with downloading the block headers (not to be confused with message headers). Only when we obtain the headers of the whole current blockchain, do we start downloading transactions.
+`block` itself has a header, followed by transactions. These block headers are sometimes called just `header`. Do not confuse headers of `block` (which is a type of message payload) with headers of messages. Message headers are 24 bytes with fields like `magic` and `command`, while block payload headers are 80 bytes with fields like `merkle_root` and `timestamp`. A `block` message would start with a message header, followed by `block` payload header, followed by transactions.
 
-First, you have a hard-coded genesis block.
+The modern model of initial block download is called *headers-first*. We start synchronization with downloading the block headers. Only when we obtain the headers of the whole current blockchain, do we start downloading transactions.
 
-### 5.1 Download block payload headers
+### 5.1 The genesis block
 
-Basically, you send `getheaders` indicating hashes of your latest known headers. Peers would send you up to 2000 headers. Then you send a update `getheaders`. Until your block height are the same as the peer.
+To request block headers from peers, we need to provide a list of hashes of blocks that we already know.
 
-Do not confuse headers of block payload (usually called just `headers`) with headers of messages. Message headers are 24 bytes and block payload headers are 80 bytes.
+Initially, the program only knows of the genesis block, which is to be hard-coded into the program by you.
 
-#### Composing `getheaders`
+For now, you'll only need the hash of the genesis block.
 
-The first `getheaders` request we would want to send, having only genesis block, is like this:
+The genesis block on mainnet is:
+```
+6fe28c0ab6f1b372c1a6a246ae63f74f931e8365e15a089c68d6190000000000 (small-endian)
+```
+
+#### Reference for genesis
+
+https://en.bitcoin.it/wiki/Genesis_block
+
+### 5.2 Download block payload headers
+
+Basically, you send a `getheaders` message indicating hashes of your latest known headers. Peers would send you up to 2000 headers in a `headers` message. Then you send a new `getheaders`, with updated header hashes. Until your block height are the same as the peer.
+
+##### 5.2.1 Composing `getheaders`
+
+The structure of `getheaders` is like this:
+
+```
+ bytes | content
+--------------------------------------------------------------------
+   4   | version (use 70015)
+  var  | number of hashes that follows, a var_int
+  var  | hashes of latest blocks we know
+  32   | hash of the last desired block (hash count excludes this)
+```
+
+The first `getheaders` request we'll send, with only the genesis block known, is like this:
 
 ```
 0000   f9 be b4 d9 67 65 74 68 65 61 64 65 72 73 00 00
@@ -380,40 +413,82 @@ The first `getheaders` request we would want to send, having only genesis block,
 0050   00 00 00 00 00 00 00 00 00 00 00 00 00
 ```
 
-#### Analysing `headers`
+The first 24 bytes (from `f9 be` to `95 8d`) are message header.
 
-If you are doing it right, you should be receiving `headers` response.
+`7f 11 01 00` is our protocol version (70015).
 
-#### `sendheaders`
+`01` is the count of hashes to are going to provide (1).
 
-Unlike `getheaders`, `sendheaders` is not a request for data. It is an instruction to peers to indicate our preferences for relayed data.
+`6f e2 ... d6 19 00 00 00 00 00` is the hash of the latest block know to us (i.e. the genesis block).
 
-#### References
+The remaining zeros indicate that we want as many headers as possible.
+
+##### Reference for getheaders
+
+https://en.bitcoin.it/wiki/Protocol_documentation#getheaders
+
+#### 5.2.2 Parsing `headers`
+
+If your `getheaders` is composed correctly, peers would respond with `headers` message, which contains block headers.
+
+```
+ bytes | content
+-----------------------------------------------------------------------------------------
+  var  | count of headers, a var_int
+  var  | block headers, each being [ block header, 80-byte | transaction count, var_int ]
+```
+
+`headers` message are longer than messages we handled before. If we request for 2000 headers, the response message would be about 162kb.
+
+##### Reference for `headers`
+
+https://en.bitcoin.it/wiki/Protocol_documentation#headers
+
+#### 5.2.3 About `sendheaders`
+
+Unlike `getheaders`, `sendheaders` is not a request for data. It is an instruction to peers to indicate our preferences for headers over blocks when new blocks are being relayed to us.
+
+#### References for initial block download
 
 https://en.bitcoin.it/wiki/Bitcoin_Core_0.11_(ch_5):_Initial_Block_Download
 https://github.com/bitcoin/bips/blob/master/bip-0152.mediawiki
 
-### 5.2 Validating headers
+### 5.3 Validating headers
 
-### Retartging
+`TODO`
+
+Most block validation rules are not applicable to block headers due to insufficient information. 
+
+However, two can be verified:
+
+1. Timestamp, which cannot be two hours ahead of local time, and
+2. Block header hash, which needs to be lower than target.
+
+#### 5.3.1 Target calculation
 
 Every 2016 blocks, the target bits are recalculated from the previous 2015 blocks.
 
-#### Target
+#### 5.3.2 Initial (and maximum) target
+
+The target bits in genesis block (`0xffff001d`) is the initial and maximum target.
+
+#### 5.3.3 Target representation
+
+Conceptually, target is a 256-bit integer. However it is stored as a 32-bit float point number.
 
 Some different representations are the same value: `0x1ab90018` and `0x001ab917`
 
-You probably want to use OpenSSL's implementation of BIGNUM, as did the official implementation (see https://github.com/blaesus/bitcoin-0.0.1/blob/master/src/main.cpp#L685). You need to match exactly the target generated by the official implementation. Or the target could slowly drift away and eventually you'll fork.
+You need to match exactly the target generated by the official implementation. Or the target could slowly drift away and eventually you'll fork.
 
-The official algorithm does not "maximize significant digits". `0xaabb001d` could be the official representation, even if `0xaabbcc1e` retains more information.
+The official algorithm does not "maximize significant digits". `0xaabb001d` could be the official representation, even if `0x11aabb1c` retains more information.
 
-#### Difficulty
+#### 5.3.4 Difficulty
 
-Difficulty is a concept not necessary for implementation. It is just d = dMax / ratio.
+Difficulty is a concept not necessary for implementation. It is just (MAX_TARGET / nextTarget).
 
-However, sometimes `difficulty` is used as a synonym of `target`.
+However, sometimes the word `difficulty` is used as a synonym of `target`.
 
-#### The 2015 off-by-one bug
+#### 5.3.5 The 2015 off-by-one bug
 
 Basically, when you retarget, you look back by 2015 blocks, rather than 2016 blocks, as would be indicated by the wording. The period of retarget is correct at every 2016 blocks.
 
@@ -426,7 +501,7 @@ t0, t2016, etc. are never used to target calculation.
 
 https://www.reddit.com/r/btc/comments/7etyqa/satoshis_bitcoin_difficulty_adjustment_bug/dq7iahc/
 
-### Correction check
+#### Correction check for target calculation
 
 The first retarget that changes the target happens between
 node
@@ -434,15 +509,13 @@ node
 and
 000000004f2886a170adb7204cb0c7a824217dd24d11a74423d564c4e0904967
 
-### References for targeting
+#### References for targeting and difficulty
 https://en.bitcoin.it/wiki/Difficulty
 https://en.bitcoin.it/wiki/Target
 
 ## 6. Validating transactions and blocks
 
-### 6.1 Loading genesis
-
-https://en.bitcoin.it/wiki/Genesis_block
+`TODO`
 
 #### References for validation
 
@@ -451,32 +524,84 @@ https://bitcoin.stackexchange.com/questions/5838/how-is-difficulty-calculated
 
 ## 7. Sending transactions
 
+`TODO`
+
 ## 8. Mining
+
+`TODO`
 
 https://en.bitcoin.it/wiki/Getblocktemplate#How_to_build_merkle_root
 
 ### Correctness check
 
-Mine the genesis block. The actual nonce is `2083236893` (decimal).
-Depending on your performance optimization and hardware, it may take you a few dozens of minutes to compute that.
+Mine the genesis block. The actual nonce is `2083236893` (decimal). Another possible nonce is `3197545707`.
 
-Alternatively, aim for these three zeros, which are already sufficient for the initial difficulty. The smallest nonce to produce three zeros is`13320040`. Other solutions includes `558947276`, `594109434`, `1078286135` and many others.
+Depending on your performance optimization and hardware, it may take you a few dozens of minutes to get a valid nonce. (You can lower the target manually to check that the implementation works.)
 
 ## X. Encryption
+
+`TODO`
 
 https://github.com/bitcoin/bips/blob/master/bip-0151.mediawiki
 
 ## Appendix
 
-### Mundane Topics
+### Conventions
 
-#### Endianness
+#### Integers
 
-Bitcoin is small-endian, except in encoding IP addresses and port.
+This document uses C-style type labels. `uint32` means "unsigned integer of 32 bits" (0 ~ 4294967295), `int8` means "(signed) integer of 8 bits" (-128 ~ 127). Bytes are assumed to be 8 bits.
 
-Let's say you have 16-bit integer, written 0xABCD, which means, the most significant digit (the digit of greatest power) is A, then B, then C, and D.
+#### Number representation
 
-Humans in most context use big-endian.
+Unless otherwise specified, literal numbers (like `70015`) are decimal and big-endian (like "normal" numbers). For example, `70015` is seventy-thousand and fifteen.
+
+Numbers prefixed with `0x` are hexadecimal, which are small-endian on byte level and big-endian on bit level. For example, the Bitcoin mainnet magic number would be written as `0xF9BEB4D9`, with `0xF9` as the *least* significant byte. Within `0xF9`, `0xF` is the more significant digit: when converted to decimal, `0xF9` = 15 * 16 + 9 = 249.
+
+Data read from dumps follows the Bitcoin endianness (small except for IP address and port).
+
+#### Pronouns
+Singular personal pronouns are human; plural are nodes: `I` means the author; `you` means the reader; `we` refers to the software you and I are working on; `they` are other nodes run by other people.
+
+#### Terminology
+
+`Node`s and `peer`s are synonyms. There are programs speaking the Bitcoin protocol. Byte streams are a series of bytes.
+
+### About byte-order
+
+Bitcoin is small-endian by default, except when encoding IP addresses and port.
+
+Let's say you have 16-bit integer, `12345` in decimal form (and big-endian). That means the value is
+```
+(1 * 10^4) + (2 * 10^3) + (3 * 10^2) + (4 * 10^1) + (5 * 10^0)
+```
+
+If `12345` is a small-endian form, the value would be calculated as
+```
+(5 * 10^4) + (4 * 10^3) + (3 * 10^2) + (2 * 10^1) + (1 * 10^0)
+```
+
+On the Internet, most documentation about bitcoin uses the *big-endian* notation. Therefore, the hash of the genesis block is commonly referred to as
+```
+000000000019d6689c085ae165831e934ff763ae46a2a6c172b3f1b60a8ce26f
+```
+
+When sent in the wire, the hash should be encoded in *small-endian* as
+```
+6fe28c0ab6f1b372c1a6a246ae63f74f931e8365e15a089c68d6190000000000
+```
+
+Similarly, the default mainnet port `8333` is encoded in big-endian as `0x208d`. If you encode the port in small-endian (which is a mistake), it'll produce `0x8d20`, which when interpreted as big-endian, becomes `36128`. 
+
+Note that small-endian hexadecimal representation is not a letter-to-letter reversal of the big endian representation. Every two letters represents a byte, whose internal order remains big-endian.
+
+In JavaScript (or languages that supports Regex), the big-small representation can be converted with something like this:
+
+```js
+`000000000019d6689c085ae165831e934ff763ae46a2a6c172b3f1b60a8ce26f`.match(/.{2}/g).reverse().join('')
+```
+
+Wireshark follows byte-order in the packet, which for Bitcoin is mostly small-endian.
 
 See https://en.wikipedia.org/wiki/Endianness for more information.
 
@@ -497,7 +622,7 @@ https://wiki.wireshark.org/BuildingAndInstalling#macOS
 
 #### Bitcoin Core (the official implementation)
 
-Combined with Wireshark, [Bitcoin Core](https://bitcoin.org/en/download) acts as a reliable source of update and well-formed Bitcoin packets.
+Combined with Wireshark, [Bitcoin Core](https://bitcoin.org/en/download) acts as a reliable source of well-formed Bitcoin packets.
 
 ### Useful references
 
@@ -519,27 +644,6 @@ https://bitcoin.stackexchange.com/
 
 A useful companion to the Bitcoin Wiki. When there is a QA on a specific topic, Bitcoin.SE is often clearer and deeper than Bitcoin Wiki.
 
-#### Bitcoin Core (the current code)
+#### Bitcoin Core (the current codebase)
 
-Let me be honest, I can't quite trace the codebase, and rarely did I ever figure something out from reading the codebase. But this is the ultimate reference.
-
-## Conventions
-
-### Integers
-
-This document uses C-style type labels. `uint32` means "unsigned integer of 32 bits" (0 ~ 4294967295), `int8` means "(signed) integer of 8 bits" (-128 ~ 127). Bytes are assumed to be 8 bits.
-
-### Number representation
-
-Unless otherwise specified, literal numbers (like `70015`) are decimal and big-endian (like "normal" numbers). For example, `70015` is seventy-thousand and fifteen.
-
-Numbers prefixed with `0x` are hexadecimal, which are small-endian on byte level and big-endian on bit level. For example, the Bitcoin mainnet magic number would be written as `0xF9BEB4D9`, with `0xF9` as the *least* significant byte. Within `0xF9`, `0xF` is the more significant digit: when converted to decimal, `0xF9` = 15 * 16 + 9 = 249.
-
-Data read from dumps follows the Bitcoin endianness (small except for IP address and port).
-
-### Pronouns
-Singular personal pronouns are human; plural are nodes: `I` means the author; `you` means the reader; `we` refers to the software you and I are working on; `they` are other nodes run by other people.
-
-### Terminology
-
-`Node`s and `peer`s are synonyms. There are programs speaking the Bitcoin protocol. Byte streams are a series of bytes.
+Let me be honest, I am usually lost in the current codebase, and rarely did I ever figure something out from reading the codebase. But this is the ultimate reference.
