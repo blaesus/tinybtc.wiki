@@ -624,6 +624,20 @@ https://wiki.wireshark.org/BuildingAndInstalling#macOS
 
 Combined with Wireshark, [Bitcoin Core](https://bitcoin.org/en/download) acts as a reliable source of well-formed Bitcoin packets.
 
+#### bitcoin.com explorer
+
+I find the "advanced mode" of bitcoin.com most useful for developers among the block explorers (timestamp in UNIX format, target bits in hex, et cetera):
+
+https://explorer.bitcoin.com/btc/block/000000000019d6689c085ae165831e934ff763ae46a2a6c172b3f1b60a8ce26f
+
+#### blockchain.com explorer
+
+While not as useful a web block explorer, blockchain.com can output blocks in both json and hex dump formats:
+
+https://blockchain.info/block/000000000019d6689c085ae165831e934ff763ae46a2a6c172b3f1b60a8ce26f?format=json
+
+https://blockchain.info/block/000000000019d6689c085ae165831e934ff763ae46a2a6c172b3f1b60a8ce26f?format=hex
+
 ### Useful references
 
 #### Bitcoin 0.0.1
