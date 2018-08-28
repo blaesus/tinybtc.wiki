@@ -18,8 +18,9 @@ This is a **work in progress** and later sections contains unfinished drafts. I'
 
 [Appendix](#appendix)
 - [Conventions for this guide](#conventions)
-- [About byte-order](#about-byte-order)
+- [Byte-order](#byte-order)
 - [Useful tools](#useful-tools)
+- [Useful references](#useful-references)
 
 ## 1. Finding Peers
 
@@ -27,10 +28,11 @@ As Bitcoin is a peer-to-peer protocol, it is easier to start implementation with
 
 ### 1.0 The concept of "network"
 
-There are multiple "networks" (i.e. sets of machines) that runs the Bitcoin protocol. The primary one is called `mainnet`. There is also a `testnet` and `testnetv3`. Bitcoin programs on `testnetv3` could be the same as the one that runs on `mainnet`, but the peers would be working on two blockchains. Networks are separated by a few parameters, including: 
-1. "magic number" that prepends every peer-to-peers messages and,
+There are multiple "networks" (i.e. sets of peers) that runs the Bitcoin protocol. The primary network is called `mainnet`. There is also a `testnet` and a `testnetv3`. Bitcoin programs on `testnetv3` could be the same as the one that runs on `mainnet`, but the peers on two networks would be working on two blockchains. Networks are separated by a few parameters, documented in [chainparams.cpp](https://github.com/bitcoin/bitcoin/blob/master/src/chainparams.cpp), including: 
+1. "magic number" that prepends every peer-to-peers messages,
 2. genesis block, which as a initial hash determines the validity of all other blocks,
-3. default port number.
+3. default port number, and
+4. different sets of DNS names (see below).
 
 The parameters included in this guide is for `mainnet` unless otherwise specified.
 
@@ -38,9 +40,7 @@ The parameters included in this guide is for `mainnet` unless otherwise specifie
 
 Bitcoin is decentralised and generally you obtain peer lists from peers. However we need to have an initial list of peers to begin with. We need to bootstrap our knowledge of protocol peers.
 
-The current default method is for to resolve a list of hardcoded domain names. One such list can be found in Bitcoin core's [chainparams.cpp](https://github.com/bitcoin/bitcoin/blob/master/src/chainparams.cpp). (Search for `vSeeds.emplace_back`.)
-
-As of 20 August 2018, the bootstrapping domains are:
+As of 20 August 2018, the bootstrapping domains for mainnet used by Bitcoin Core are:
 
 ```
 "seed.bitcoin.sipa.be",
@@ -54,9 +54,9 @@ As of 20 August 2018, the bootstrapping domains are:
 
 ### 1.2 Domain resolution
 
-Resolve the bootstrapping domains and the returned `A` records are IP addresses of peers.
+Resolve the bootstrapping domains and the returned *A* records are **IP addresses** of peers.
 
-As for port, you can assume that most of the peers uses `8333`.
+As for **port**, you can assume that the bootstrapped nodes listen on `8333`.
 
 ### 1.3 Save the list
 
@@ -66,12 +66,12 @@ You can save the resolved list on disk and load upon program startup, otherwise 
 
 Connect to the resolved IPs manually on `8333` (say, `telnet 1.2.3.4 8333`). If it connects then you're probably doing it right. Nodes are not constantly online, though. Try a few to make sure.
 
-If you're doing this with a library that takes addresses and ports in binary formats, pay attention to _endianness_. Also, make sure that your firewall/local ISP allow traffic to 8333 (can be confirmed by observing the official implementation).
+If your networking library takes addresses and ports in binary formats, pay attention to [byte-order](#byte-order). Also, make sure that your firewall/local ISP allow traffic to `8333` (can be confirmed by observing the official implementation).
 
 ### Possible shortcuts
 - Resolve names manually, so that you don't have to code DNS.
 - Hard-code peer list in program so that you can avoid touching file IO for save/load.
-- Skip IPv6 peers. (The majority of nodes are on still IPv4.)
+- Skip IPv6 peers. (~80% of addresses are IPv4.)
 
 ### Reference
 
@@ -107,38 +107,48 @@ server->client: verack, version
 client->server: verack
 ```
 
-### 3.1 Composing `message`s
+### 3.1 Handling `message`s
 
 Bitcoin nodes converse with each other in a format called `message`.
 
 A `message` starts with a `header`, which is usually followed by a `payload`.
 
-Message Header is 24-byte wide:
+Message header is 24-byte wide:
 ```
 bytes | content
-------------------------------------
-  4   | magic number
- 12   | command (ascii encoded into bytes),
-  4   | payload length
+-------------------------------------------------------------------
+  4   | magic number (0xf9beb4d9 for mainnet)
+ 12   | command (ascii)
+  4   | payload length (in bytes)
   4   | payload checksum (First 4 bytes of sha256(sha256(payload))
 ```
 
 `payload` structure varies from command to command. The following sections are about `payload` generation.
 
-### Parsing and Serialization
+#### Parsing and serializing `message`s
 
-For each message type, there are two formats: you'll need *byte streams* to communicate with peers and you'll need *memory entities* (such as `struct` or `object`) to operate locally.
+Between peers, messages are *byte streams*. Upon receiving the bytes, you likely want to convert the bytes into a *memory entity* (such as *struct* or *object*) so that they can be handled natively.
 
-So basically you'll need to write a set of three functions for each type of payload:
-a constructor*, that creates an entity that represents the payload in memory;
-a *serializer*, that turns the entity into byte streams to be sent to wires (or stored in files);
-a *parser*, that reads from byte stream and piece together the memory entity.
+So basically you'll need to write a set of three functions for each type of message payload:
+a **constructor**, that creates an entity that represents the payload in memory;
+a **serializer**, that turns the entity into byte streams to be sent to wires (or stored in files);
+a **parser**, that reads from byte stream and piece together the memory entity.
 
-Message headers are structured identically for all payloads. You only need one set of constructor-serializer-parser for message headers.
+*Message headers are structured identically for all payloads*. You only need one set of constructor-serializer-parser for message headers.
 
-When receiving a byte stream, first the message header parser is called to determine its type (command) and payload length. Then the payload parser is called to turn the bytes into a memory representation.
+#### Handling incoming packets
 
-### Reference
+Here's one way to handle incoming bytes.
+
+When the peer sends some bytes, we first check whether it starts with the magic. If so, it is a message header, if not, then it is either a part of payload (if we are expecting payload) or something goes wrong in transmission.
+
+If it is a header, we call the message header parser. It will indicate the length of payload. If length is greater than zero, we save the message header and wait to receive the payload. Depending on the payload size, the peer may take multiple packets to finish sending it to us. The header would also tell us type of the payload, so that we can call the correct parser.
+
+When we receive a number of bytes as specified by the header, we calculate the checksum. If checksum matches, we call the payload parser of the type and use the incoming information.
+
+If something goes wrong, we just start over and wait for a magic number.
+
+### Reference for `message`
 https://en.bitcoin.it/wiki/Protocol_documentation#Message_structure
 
 ### 3.2 Making `verack` message
@@ -567,9 +577,18 @@ Singular personal pronouns are human; plural are nodes: `I` means the author; `y
 
 #### Terminology
 
-`Node`s and `peer`s are synonyms. There are programs speaking the Bitcoin protocol. Byte streams are a series of bytes.
+`Node`s and `peer`s are synonyms. There are programs speaking the Bitcoin protocol. 
 
-### About byte-order
+Byte streams are a series of bytes.
+
+Data `width` and `length` are the same metric.
+
+#### Source files
+
+C++ file names in this guide refer to source files of the official Bitcoin Core implementation (https://github.com/bitcoin/bitcoin). For example, **chainparams.cpp**
+would be https://github.com/bitcoin/bitcoin/blob/master/src/chainparams.cpp.
+
+### Byte-order
 
 Bitcoin is small-endian by default, except when encoding IP addresses and port.
 
