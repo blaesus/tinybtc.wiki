@@ -339,7 +339,24 @@ SHA256 is a hash function belonging to the [SHA2 family](https://en.wikipedia.or
 
 Bitcoin generally use "double sha256" for hashing: `sha256(sha256(data))`.
 
-### 3.9 Possible shortcuts
+### 3.9 Handling incoming handshake messages
+
+`version` and `verack` are sometimes sent in two TCP segments. Sometimes the two messages are combined (`version` followed by `verack`) in one 150-byte segment like this:
+
+```
+0000   f9 be b4 d9 76 65 72 73 69 6f 6e 00 00 00 00 00 
+0010   66 00 00 00 46 75 c2 48 7f 11 01 00 0d 04 00 00 
+0020   00 00 00 00 ac 09 8c 5b 00 00 00 00 00 00 00 00 
+0030   00 00 00 00 00 00 00 00 00 00 00 00 00 00 ff ff 
+0040   78 e6 81 70 3b 67 0d 04 00 00 00 00 00 00 00 00 
+0050   00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 
+0060   a6 dd c3 6a 92 ff b2 8d 10 2f 53 61 74 6f 73 68 
+0070   69 3a 30 2e 31 36 2e 30 2f 0a 3c 08 00 01 f9 be 
+0080   b4 d9 76 65 72 61 63 6b 00 00 00 00 00 00 00 00 
+0090   00 00 5d f6 e0 e2
+```
+
+### 3.10 Possible shortcuts
 
 - Assume that `var_int` component of user_agent is always a one-byte `uint8`, because most actual user agent strings are shorter than `0xFD`. Unfortunately you still need to handle variable string length.
 - Assume small-endianness locally (Intel and AMD CPUs are small-endian).
