@@ -618,9 +618,70 @@ https://en.bitcoin.it/wiki/Target
 
 `TODO`
 
-#### `getblocks`
+#### 5.5.1 Composing `getdata`
 
-#### `blocks`
+After synchronizing block headers with peers, it's time to download the full blocks. To request block data, you issue a `getdata` message, the structure of which is like:
+
+```
+ bytes | content
+-----------------------------------------------------------------------------------------
+  var  | count of inventory vectors, a var_int
+  var  | list of interested block (`inv_vect`, see below), each 36 bytes
+```
+
+You already have the hashes of the block headers. 
+
+Assuming that you like to get block data of hash `2b313786dc4681ad47068b1619a128f294d0cb8cb6061c000000000000000000`,
+you issue a `getdata` message like this:
+
+```
+0000   f9 be b4 d9 67 65 74 64 61 74 61 00 00 00 00 00
+0010   25 00 00 00 b5 48 e1 57 01 02 00 00 00 2b 31 37
+0020   86 dc 46 81 ad 47 06 8b 16 19 a1 28 f2 94 d0 cb
+0030   8c b6 06 1c 00 00 00 00 00 00 00 00 00
+```
+
+- `f9 be` to `e1 57` is the message header.
+- `01` means 1 `inv_vect` follows.
+- `02 00 00 00`, or just `2`, refers to the type of the object (`2` means `block`, see below).
+- `2b 31` to `00 00` is the 32-byte hash of the block.
+
+##### 5.5.1.1 Reference
+https://en.bitcoin.it/wiki/Protocol_documentation#getdata
+
+#### 5.5.2 Composing `inv_vect`
+
+`inv_vect`, or inventory vector, is the hash of an object, with a marker of object's type.
+
+An `inv_vect` looks like this
+
+```
+ bytes | content
+-----------------------------------------------------------------------------------------
+   4   | type of inventory (see below)
+  32   | SHA256 of the entity
+```
+
+The first 4 bytes are `type` of inventory, which could be:
+```
+    data    | meaning
+--------------------------------------------------
+ 0x00       | undefined
+ 0x01       | transaction
+ 0x02       | block
+ 0x03       | filtered block
+ 0x04       | compact block
+ 0x01000040 | transaction, witness
+ 0x02000040 | block, witness
+ 0x03000040 | filtered block, witness
+```
+
+##### 5.5.2.1 Reference
+
+https://github.com/bitcoin/bitcoin/blob/master/src/protocol.h
+https://en.bitcoin.it/wiki/Protocol_documentation#Inventory_Vectors
+
+#### 5.5.3 `block`
 
 ## 6. Validating transactions and blocks
 
