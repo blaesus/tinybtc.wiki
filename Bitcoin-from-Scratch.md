@@ -374,31 +374,39 @@ Bitcoin generally use "double sha256" for hashing: `sha256(sha256(data))`.
 
 `TODO`
 
-You can skip this whole chapter for now. DNS produces more than 100 peers which are probably enough for some while.
+You can skip this chapter except for the Pingpong section.
+
+DNS produces more than 100 peers which are probably enough for some while.
 
 After handshake, we can ask peers for peers that replace peers from DNS.
 
-### 4.1 Making `getaddr`
+### 4.1 Pingpong
+
+You need to respond to ping with pong.
+
+You likely want to send ping from time to time.
+
+### 4.2 Making `getaddr`
 
 https://en.bitcoin.it/wiki/Protocol_documentation#getaddr
 
-### 4.2 Making `addr`
+### 4.3 Making `addr`
 
 https://en.bitcoin.it/wiki/Protocol_documentation#addr
 
-### 4.3 Broadcast ourselves
+### 4.4 Broadcast ourselves
 
-#### 4.3.1 Getting our own external IP address
+#### 4.4.1 Getting our own external IP address
 
 Modern Bitcoin Core no longer uses external services. Instead, it uses `getifaddrs`.
 
-### 4.4 Peer relay
+### 4.5 Peer relay
 
 https://en.bitcoin.it/wiki/Satoshi_Client_Node_Discovery#Ongoing_.22addr.22_advertisements
 
 https://en.bitcoin.it/wiki/Satoshi_Client_Node_Discovery#Address_Relay
 
-### 4.5 Managing local peer list
+### 4.6 Managing local peer list
 
 You can implement your own strategy for peer management.
 
@@ -581,12 +589,25 @@ https://en.bitcoin.it/wiki/Protocol_documentation#Inventory_Vectors
 
 https://en.bitcoin.it/wiki/Bitcoin_Core_0.11_(ch_5):_Initial_Block_Download
 https://github.com/bitcoin/bips/blob/master/bip-0152.mediawiki
+https://en.bitcoin.it/wiki/Block_chain_download
+
+chain.h (index)
+AddToBlockIndex in validation.cpp
 
 [Back to table of contents](#table-of-contents)
 
 ## 6. Validating block chain
 
 `TODO`
+
+Block and transaction validation can be carried out when initial block download is ongoing, or after the whole blockchain is downloaded.
+
+### 6.0 The criteria of well-formedness and contextual acceptability
+
+When speaking of "validity" of a block or a transaction, two ideas can be distinguished:
+
+I. Well-formedness of the piece of data, independent of its position in the blockchain; and
+II. contextual acceptability: where the transaction or block can be positioned in a position given previous histories.
 
 ### 6.1 Validating transactions
 
@@ -809,10 +830,11 @@ However, two pieces of data can be validated with headers only:
 
 ### 6.4 Determining the chain
 
-Searching for the longest chain.
+Initially, the longest chain prevails. Currently, you need to calculate proof of each block.
 
 https://en.bitcoin.it/wiki/Protocol_rules
 https://bitcoin.stackexchange.com/questions/5838/how-is-difficulty-calculated
+GetBlockProof in chain.cpp
 
 [Back to table of contents](#table-of-contents)
 
@@ -989,3 +1011,7 @@ A useful companion to the Bitcoin Wiki. When there is a QA on a specific topic, 
 #### Bitcoin Core codebase
 
 By [definition](https://en.bitcoin.it/wiki/Protocol_documentation), (the current) [Bitcoin Core](https://github.com/bitcoin/bitcoin) implementation is the ultimate reference for the Bitcoin protocol.
+
+#### Bitcoin 0.11 Documentation
+
+[Link](https://en.bitcoin.it/wiki/Bitcoin_Core_0.11_(ch_1):_Overview)
