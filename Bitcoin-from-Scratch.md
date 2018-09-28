@@ -422,13 +422,17 @@ Some strategies used by Bitcoin Core:
 
 To verify validity of new transactions, we need to be aware of all previous verified transactions. Verified transactions are stored and transported in a format called `block`, which is also the payload format of `block` message. That means to have all the transactions, we need to download all the blocks.
 
-The modern model of initial block download is called *headers-first*. We start synchronization with downloading the block headers. Only when we obtain the headers of the whole current blockchain, do we start downloading transactions.
+The modern model of initial block download is called *headers-first*. We start blockchain synchronization with downloading the block headers. Only when we obtain the headers of the whole current blockchain, do we start downloading transactions.
+
+We can know whether we have synchronized with a peer, because peers would send us the height of their best block in `version`.
 
 ### 5.0 `block`s and `header`s
 
-`block` and `tx` (for transactions) double as payload formats of messages and standalone data formats used without a message header.
+`block` and `tx` ("transaction", abbreviated) structures double as (1) payload formats of messages for communication and (2) standalone data formats processed without a message header.
 
-`block` starts with its own header, which is sometimes just called `header`, not to be confused with message headers. Message headers are 24 bytes with fields like `magic` and `command`, while block payload headers are 80 bytes with fields like `merkle_root` and `timestamp`. A `block` message would start with a message header, followed by `block` payload header, followed by transactions.
+`block` starts with a **block payload header** (or "block header"), which is sometimes just called "header", not to be confused with **message headers**. **Message headers** are 24 bytes, with fields like `magic` and `command`, while **block payload headers** are 80 bytes, with fields like `merkle_root` and `timestamp`. A `block` message would start with a message header, followed by block payload header, followed by count of transactions, then the transactions themselves.
+
+Block headers have gained a somewhat independent status, with its own message formats `getheaders` and `headers`.
 
 ### 5.1 The genesis block
 
@@ -447,7 +451,7 @@ https://en.bitcoin.it/wiki/Genesis_block
 
 ### 5.2 Download block headers
 
-To request block headers, we send a `getheaders` message indicating hashes of our latest known headers. Peers would send us up to 2000 headers in a `headers` message. Then we send a new `getheaders`, with updated header hashes. Until our block height are the same as the peer.
+To request block headers, we send a `getheaders` message indicating hashes of our latest known headers. In response to `getheaders`, peers would send us up to 2000 headers in a `headers` message. Then we send a new `getheaders`, with updated header hashes. Iterate until our block height is the same as the peer.
 
 ##### 5.2.1 Handling `getheaders`
 
@@ -495,42 +499,58 @@ If your `getheaders` is composed correctly, peers would respond with `headers` m
 
 ```
  bytes | content
------------------------------------------------------------------------------------------
+--------------------------------------------------------------------------------------------
   var  | count of headers, a var_int
-  var  | block headers, each being [ block header, 80-byte | transaction count, var_int ]
+  var  | block headers, each being [ block header, see below | transaction count, var_int ]
 ```
 
 `headers` message are longer than messages we handled before. If we request for 2000 headers, the response message would be about 162KB.
 
-##### 5.2.2.1 Reference for `headers`
+###### 5.2.2.1 The `header` structure (i.e. "block header")
+
+Block headers are of a 80-byte structure:
+
+```
+ bytes | content
+-----------------------------------------------------------------------------------------
+   4   | block version
+  32   | hash of the previous block (that this block follows)
+  32   | merkle root of the transaction tree contained in this block
+   4   | timestamp (UNIX style)
+   4   | target bits (see below)
+   4   | nonce, which is meaning itself, adjusted to mutate hash of the block
+```
+
+In this guide, **block header**s always refer to this 80-byte structure. The "81-or-more-byte" structure sent in `headers` message is "block header" followed by transaction count, and the transaction count is not considered part of the header (for example, to calculate hash of a block, only the first 80 bytes of the block is used).
+
+The block header is also the first 80 bytes of a `block`.
+
+##### 5.2.2.2 Reference for `headers`
 
 https://en.bitcoin.it/wiki/Protocol_documentation#headers
 
-#### 5.2.3 About `sendheaders`
+#### 5.2.3 Regarding `sendheaders`
 
 Unlike `getheaders`, `sendheaders` is not a request for data. It is an instruction to peers to indicate our preferences for block headers over full blocks when new blocks are being relayed to us. You can ignore this message for now.
 
 ### 5.3 Download blocks
 
-`TODO`
-
-After synchronizing block headers with peers, it's time to download the full blocks. Full blocks are nothing but a blockheader with the transactions.
+After synchronizing block headers with peers, it's time to download the full blocks.
 
 #### 5.3.1 Composing `getdata`
 
-To request block data, we issue a `getdata` message, the structure of which is like:
+To request block data, we send to peers a `getdata` message, the structure of which is like:
 
 ```
  bytes | content
 -----------------------------------------------------------------------------------------
   var  | count of inventory vectors, a var_int
-  var  | list of interested block (`inv_vect`, see below), 36 bytes each
+  var  | list of interested block (inv_vect structure, see below), 36 bytes each
 ```
 
-You already have the hashes of the block headers. 
+Blocks are identified by hash of its block header. Having download the block headers, we would already know the hashes of the blocks we desire.
 
-Assuming that we need block data of hash `2b313786dc4681ad47068b1619a128f294d0cb8cb6061c000000000000000000`,
-you issue a `getdata` message like this:
+Assuming that we need block data of hash `2b313786dc4681ad47068b1619a128f294d0cb8cb6061c000000000000000000`, we issue a `getdata` message like this:
 
 ```
 0000   f9 be b4 d9 67 65 74 64 61 74 61 00 00 00 00 00
@@ -541,17 +561,17 @@ you issue a `getdata` message like this:
 
 - `f9 be` to `e1 57` is the message header.
 - `01` means **1** `inv_vect` follows.
-- `02 00 00 00`, or just `2`, refers to the type of the object (`2` means `block`, see below).
+- `02 00 00 00`, or `2` in decimal, refers to the type of the object (`2` means `block`, see below).
 - `2b 31` to `00 00` is the 32-byte hash of the block.
 
-The reference implementation sends `getdata` requesting one block at a time.
+The reference implementation sends `getdata` requesting one or two blocks at a time.
 
 ##### 5.3.1.1 Reference
 https://en.bitcoin.it/wiki/Protocol_documentation#getdata
 
 #### 5.3.2 Composing `inv_vect`
 
-`inv_vect`, or inventory vector, is the hash of an object, with a marker of object's type.
+`inv_vect`, or inventory vector, is the hash of an object, prefixed with the object's type.
 
 An `inv_vect` looks like this
 
@@ -583,9 +603,52 @@ https://en.bitcoin.it/wiki/Protocol_documentation#Inventory_Vectors
 
 #### 5.3.3 Handling `block`
 
+The `block` structure is the building block of **block**chain. It is basically a 80-byte header (introduced above), a variable-length integer that specifies how many transaction are in this block, and the transactions themselves, encoded in `tx` format (see below).
+
+```
+ bytes | content
+-----------------------------------------------------------------------------------------
+  80   | block header (see above)
+  var  | count of transactions in this block, var_int
+  var  | transactions (tx, see chapter on validation)
+```
+
+#### 5.3.3.1 Reference for `block`
+
+https://en.bitcoin.it/wiki/Protocol_documentation#block
+
+#### 5.4 Advices on storage and indexing of the blockchain
+
 `TODO`
 
-#### 5.4 References for initial block download
+`local`
+This section is local only.
+
+##### 5.4.1 Full nodes and SPV nodes
+
+The minimal data to store locally are the blocks. However, only storing the blocks themselves would make future processing clumsy.
+
+Therefore, you most likely want some "caching" / "indexing".
+
+Here are some suggestions.
+
+##### 5.4.I. A UTXO dictionary
+
+UTXO stands for unspent transaction output. New transactions refer to outputs of previous transaction to extract fund from. Therefore, to verify a new transaction, you need to check whether its outputs exist, and if so, whether the outputs have already been spent earlier in another transaction (this very procedure prevents double-spending). Transaction outputs are referenced in the Outpoint structure, which specifies hash of transaction and index (offset) of output (i.e. "output #3 of transaction abcd0123"). For this checking to be fast enough, you want a dictionary that maps `transaction hash + index` to `availability`.
+
+##### 5.4.II. A block index that stores meta information on blocks
+
+First of all, you most likely want to keep a list of available blocks.
+
+In addition, you may want to cache meta data such as:
+
+A. hash of the block (header), which serves as the identification of the block,
+B. height of the block on the chain,
+C. positional status of the block (on mainchain, on sidechain, orphan),
+D. accumulated Proof-of-Work on the block,
+E. data status of the block (only available as a header, or available as a full block)
+
+#### 5.5 References for initial block download
 
 https://en.bitcoin.it/wiki/Bitcoin_Core_0.11_(ch_5):_Initial_Block_Download
 https://github.com/bitcoin/bips/blob/master/bip-0152.mediawiki
@@ -604,7 +667,7 @@ Block and transaction validation can be carried out when initial block download 
 
 ### 6.0 The criteria of well-formedness and contextual acceptability
 
-When speaking of "validity" of a block or a transaction, two ideas can be distinguished:
+I'll use two ideas to regarding validity of a `tx` or `block`: "well-formedness" and "contextual acceptability".
 
 I. Well-formedness of the piece of data, independent of its position in the blockchain; and
 II. contextual acceptability: where the transaction or block can be positioned in a position given previous histories.
@@ -613,9 +676,32 @@ II. contextual acceptability: where the transaction or block can be positioned i
 
 #### 6.1.1 Handling `tx`
 
+`TODO`
+
+`tx` describes a "transaction", which is a misnomer: generally, "transactions"s involves multiple parties **exchanging** things (if I buy an apple for one dollar, I give the shopkeeper one dollar and in return the shopkeeper gives me an apple). On the contrary, Bitcoin `tx`s are unidirectional and only send funds; exchanges cannot be described. "Transfer" may be a better name.
+
+The structure of traditional `tx` is like this:
+
+```
+ bytes | content
+-----------------------------------------------------------------------------------------
+   4   | version
+  var  | number of transaction inputs, var_int
+  var  | transaction inputs, tx_in (see below)
+  var  | number of transaction outputs, var_int
+  var  | transaction outputs, tx_out (see below)
+   4   | lock time
+```
+
+The structure have been complicated by segwit. `tx` with `segwit` is like this:
+
 #### 6.1.2 Script
 
 https://en.bitcoin.it/wiki/Script
+
+https://en.bitcoin.it/wiki/OP_CHECKSIG
+
+OP_CODESEPARATOR is a relic [reference](https://bitcointalk.org/index.php?topic=255145.msg2757327).
 
 #### 6.1.3 Rules for transaction
 
@@ -627,21 +713,27 @@ https://en.bitcoin.it/wiki/Protocol_rules#.22tx.22_messages
 1. Size in bytes <= MAX_BLOCK_SIZE
 1. Each output value, as well as the total, must be in legal money range
 1. Make sure none of the inputs have hash=0, n=-1 (coinbase transactions)
-1. Check that nLockTime <= INT_MAX[1], size in bytes >= 100[2], and sig opcount <= 2[3]
-1. Reject "nonstandard" transactions: scriptSig doing anything other than pushing numbers on the stack, or scriptPubkey not matching the two usual forms[4]
+1. Check that nLockTime <= INT_MAX, size in bytes >= 100, and sig opcount <= 2
+1. Reject "nonstandard" transactions: scriptSig doing anything other than pushing numbers on the stack, or scriptPubkey not matching the two usual forms
 1. Reject if we already have matching tx in the pool, or in a block in the main branch
-1. For each input, if the referenced output exists in any other tx in the pool, reject this transaction.[5]
+1. For each input, if the referenced output exists in any other tx in the pool, reject this transaction.
 1. For each input, look in the main branch and the transaction pool to find the referenced output transaction. If the output transaction is missing for any input, this will be an orphan transaction. Add to the orphan transactions, if a matching transaction is not in there already.
 1. For each input, if the referenced output transaction is coinbase (i.e. only 1 input, with hash=0, n=-1), it must have at least COINBASE_MATURITY (100) confirmations; else reject this transaction
-1. For each input, if the referenced output does not exist (e.g. never existed or has already been spent), reject this transaction[6]
+1. For each input, if the referenced output does not exist (e.g. never existed or has already been spent), reject this transaction
 1. Using the referenced output transactions to get input values, check that each input value, as well as the sum, are in legal money range
 1. Reject if the sum of input values < sum of output values
 1. Reject if transaction fee (defined as sum of input values minus sum of output values) would be too low to get into an empty block
 1. Verify the scriptPubKey accepts for each input; reject if any are bad
-1. Add to transaction pool[7]
+1. Add to transaction pool
 1. "Add to wallet if mine"
 1. Relay transaction to peers
 1. For each orphan transaction that uses this one as one of its inputs, run all these steps (including this one) recursively on that orphan
+
+```
+L = legality (independent)
+C = contextual (contextual)
+M = machine (node-related)
+```
 
 #### 6.1.4 References for transaction validation
 
@@ -654,36 +746,36 @@ concensus/tx_verify.cpp
 The following rules to validate blocks is directly copied from: 
 https://en.bitcoin.it/wiki/Protocol_rules#.22block.22_messages
 
-1. Check syntactic correctness
-1. Reject if duplicate of block we have in any of the three categories
-1. Transaction list must be non-empty
-1. Block hash must satisfy claimed nBits proof of work
-1. Block timestamp must not be more than two hours in the future
-1. First transaction must be coinbase (i.e. only 1 input, with hash=0, n=-1), the rest must not be
+1. Check syntactic correctness (L)
+1. Reject if duplicate of block we have in any of the three categories (M)
+1. Transaction list must be non-empty (L)
+1. Block hash must satisfy claimed nBits proof of work (L)
+1. Block timestamp must not be more than two hours in the future (M)
+1. First transaction must be coinbase (i.e. only 1 input, with hash=0, n=-1), the rest must not be (L)
 1. For each transaction, apply "tx" checks 2-4
 1. For the coinbase (first) transaction, scriptSig length must be 2-100
 1. Reject if sum of transaction sig opcounts > MAX_BLOCK_SIGOPS
-1. Verify Merkle hash
-1. Check if prev block (matching prev hash) is in main branch or side branches. If not, add this to orphan blocks, then query peer we got this from for 1st missing orphan block in prev chain; done with block
-1. Check that nBits value matches the difficulty rules
-1. Reject if timestamp is the median time of the last 11 blocks or before
-1. For certain old blocks (i.e. on initial block download) check that hash matches known values
+1. Verify Merkle hash (L)
+1. Check if prev block (matching prev hash) is in main branch or side branches. If not, add this to orphan blocks, then query peer we got this from for 1st missing orphan block in prev chain; done with block (C)
+1. Check that nBits value matches the difficulty rules (C)
+1. Reject if timestamp is the median time of the last 11 blocks or before (C)
+1. For certain old blocks (i.e. on initial block download) check that hash matches known values (M)
 1. Add block into the tree. There are three cases: 1. block further extends the main branch; 2. block extends a side branch but does not add enough difficulty to make it become the new main branch; 3. block extends a side branch and makes it the new main branch.
 1. For case 1, adding to main branch:
     1. For all but the coinbase transaction, apply the following:
-        1. For each input, look in the main branch to find the referenced output transaction. Reject if the output transaction is missing for any input.
-        1. For each input, if we are using the nth output of the earlier transaction, but it has fewer than n+1 outputs, reject.
-        1. For each input, if the referenced output transaction is coinbase (i.e. only 1 input, with hash=0, n=-1), it must have at least COINBASE_MATURITY (100) confirmations; else reject.
-        1. Verify crypto signatures for each input; reject if any are bad
-        1. For each input, if the referenced output has already been spent by a transaction in the main branch, reject
-        1. Using the referenced output transactions to get input values, check that each input value, as well as the sum, are in legal money range
-        1. Reject if the sum of input values < sum of output values
-    1. Reject if coinbase value > sum of block creation fee and transaction fees
-    1. (If we have not rejected):
-    1. For each transaction, "Add to wallet if mine"
-    1. For each transaction in the block, delete any matching transaction from the transaction pool
-    1. Relay block to our peers
-    1. If we rejected, the block is not counted as part of the main branch
+        1. For each input, look in the main branch to find the referenced output transaction. Reject if the output transaction is missing for any input. (C)
+        1. For each input, if we are using the nth output of the earlier transaction, but it has fewer than n+1 outputs, reject. (C)
+        1. For each input, if the referenced output transaction is coinbase (i.e. only 1 input, with hash=0, n=-1), it must have at least COINBASE_MATURITY (100) confirmations; else reject. (C)
+        1. Verify crypto signatures for each input; reject if any are bad (C)
+        1. For each input, if the referenced output has already been spent by a transaction in the main branch, reject (C)
+        1. Using the referenced output transactions to get input values, check that each input value, as well as the sum, are in legal money range (C)
+        1. Reject if the sum of input values < sum of output values (C)
+    1. Reject if coinbase value > sum of block creation fee and transaction fees (L)
+    1. (If we have not rejected)
+        1. For each transaction, "Add to wallet if mine"
+        1. For each transaction in the block, delete any matching transaction from the transaction pool
+        1. Relay block to our peers
+    1. (If we rejected) the block is not counted as part of the main branch
 1. For case 2, adding to a side branch, we don't do anything.
 1. For case 3, a side branch becoming the main branch:
     1. Find the fork block on the main branch which this side branch forks off of
@@ -836,6 +928,16 @@ https://en.bitcoin.it/wiki/Protocol_rules
 https://bitcoin.stackexchange.com/questions/5838/how-is-difficulty-calculated
 GetBlockProof in chain.cpp
 
+### 6.5 Intra-block transaction dependencies
+
+Transactions may depend on transactions in the same block, specifically:
+
+The first transaction (which contains a coinbase input) depends on all following transactions for the residues (sum of inputs minus sum of outputs) they generate as transaction fees. The first block with such behaviour is [00000000d50a3cd05e451166e5f618c76cc3273104608fe424835ae5c0d47db9](https://btc.com/00000000d50a3cd05e451166e5f618c76cc3273104608fe424835ae5c0d47db9), of which the first transaction outputs 52.01 BTC, from 50 BTC block creation fee and 2.01 transaction fee contributed by other transactions in the block.
+
+Subsequent transactions may dependent on transactions before them in the same block. For example, in block [000000005a4ded781e667e06ceefafb71410b511fe0d5adc3e5a27ecbec34ae6](https://btc.com/000000005a4ded781e667e06ceefafb71410b511fe0d5adc3e5a27ecbec34ae6) (big endian), the third transaction depends on the second: outputs of `28204cad1d7fc1d199e8ef4fa22f182de6258a3eaafe1bbe56ebdcacd3069a5f` are utilized as inputs in `6b0f8a73a56c04b519f1883e8aafda643ba61a30bd1439969df21bea5f4e27e2 `.
+
+Transactions in blocks are strictly ordered by order of appearance.
+
 [Back to table of contents](#table-of-contents)
 
 ## 7. Mining
@@ -959,7 +1061,7 @@ See https://en.wikipedia.org/wiki/Endianness for more information.
 
 #### WiredShark
 
-Wireshark is a packet sniffer, which has a built-in "dissector" for Bitcoin packets that tells you exactly what each byte means.
+Wireshark is a packet sniffer, with a built-in "dissector" for Bitcoin packets that tells you exactly what each byte means.
 
 The release on the [official website](https://www.wireshark.org/) is quite old as of writing, and the dissector cannot handle new packets such as `sendcompt`. I put together a [newer dissector](https://github.com/blaesus/bitcoin-wireshark) based on (https://github.com/jnewbery/bitcoin-wireshark) that does handle the new packets.
 
@@ -970,18 +1072,18 @@ https://wiki.wireshark.org/BuildingAndInstalling#macOS
 
 Combined with Wireshark, [Bitcoin Core](https://bitcoin.org/en/download) acts as a reliable source of well-formed Bitcoin packets.
 
-#### bitcoin.com explorer
+#### Block explorers
 
-I find the "advanced mode" of bitcoin.com most useful for developers among the block explorers (timestamp in UNIX format, target bits in hex, et cetera):
+I find the these more useful for developers among the block explorers:
 
+(Human formats)
+
+https://btc.com/000000000019d6689c085ae165831e934ff763ae46a2a6c172b3f1b60a8ce26f
 https://explorer.bitcoin.com/btc/block/000000000019d6689c085ae165831e934ff763ae46a2a6c172b3f1b60a8ce26f
 
-#### blockchain.com explorer
-
-While not as useful a web block explorer, blockchain.com can output blocks in both json and hex dump formats:
+(Machine formats)
 
 https://blockchain.info/block/000000000019d6689c085ae165831e934ff763ae46a2a6c172b3f1b60a8ce26f?format=json
-
 https://blockchain.info/block/000000000019d6689c085ae165831e934ff763ae46a2a6c172b3f1b60a8ce26f?format=hex
 
 #### Python
@@ -992,21 +1094,23 @@ Python natively supports integers of arbitrary precision and hexadecimal literal
 
 #### Bitcoin 0.0.1
 
-Bitcoin 0.0.1 is the first version of Bitcoin released by Satoshi. This is not the first commit of https://github.com/bitcoin/bitcoin, which is already 0.1.5.
+Bitcoin 0.0.1 is the first version of Bitcoin released by Satoshi. This is not the first commit of [bitcoin/bitcoin](https://github.com/bitcoin/bitcoin), which was already 0.1.5.
 
-I have a mirror of Bitcoin 0.0.1: https://github.com/blaesus/bitcoin-0.0.1
+I made a mirror of Bitcoin 0.0.1: https://github.com/blaesus/bitcoin-0.0.1
+
+While flawed and bugged, this version is simple at ~14kLOC.
 
 #### Bitcoin Wiki
 
 https://en.bitcoin.it/wiki/Main_Page
 
-It is usually quite thorough and accurate, especially regarding foundational features. On newer features and alternations of the protocol, however, it is sometimes convoluted.
+It is usually quite thorough and accurate, especially regarding foundational features. On newer features and updates of the protocol, however, the wiki is sometimes convoluted and lacking.
 
 #### Bitcoin StackExchange
 
 https://bitcoin.stackexchange.com/
 
-A useful companion to the Bitcoin Wiki. When there is a QA on a specific topic, Bitcoin.SE is often clearer and deeper than Bitcoin Wiki.
+A useful companion to the Bitcoin Wiki. When there is a QA on a specific topic, Bitcoin.SE is often clearer and more insightful than Bitcoin Wiki.
 
 #### Bitcoin Core codebase
 
