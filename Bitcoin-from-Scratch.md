@@ -4,6 +4,8 @@ Its intended readers are programmers who are familiar with the [general ideas of
 
 This is a **work in progress** and later chapters contain unfinished drafts. I'll update the guide as I figure out the remaining parts of Bitcoin.
 
+This guide does not try to build a perfect API-level clone of the current reference implementation, which is a moving target, but something that inter-operates with the reference implementation and generally produces expected results. Notably, input sequence, SegWit, are SPV mode omitted.
+
 ## Table of contents
 
 [Step 1: Finding Peers](#1-finding-peers)
@@ -680,11 +682,13 @@ II. contextual acceptability: where the transaction or block can be positioned i
 
 `tx` describes a "transaction", which is a misnomer: generally, "transactions"s involves multiple parties **exchanging** things (if I buy an apple for one dollar, I give the shopkeeper one dollar and in return the shopkeeper gives me an apple). On the contrary, Bitcoin `tx`s are unidirectional and only send funds; exchanges cannot be described. "Transfer" may be a better name.
 
+Conceptually, a `tx` collects funds generated in "output"s of previous transactions,
+
 The structure of traditional `tx` is like this:
 
 ```
  bytes | content
------------------------------------------------------------------------------------------
+------------------------------------------------------
    4   | version
   var  | number of transaction inputs, var_int
   var  | transaction inputs, tx_in (see below)
@@ -693,9 +697,223 @@ The structure of traditional `tx` is like this:
    4   | lock time
 ```
 
-The structure have been complicated by segwit. `tx` with `segwit` is like this:
+The structure have been complicated by SegWit. `tx` with SegWit adds three fields to traditional `tx`:
 
-#### 6.1.2 Script
+```
+ bytes | content
+---------------------------------------------------------------------------
+   4   | version
+   1   | [SegWit-only] SegWit marker
+   1   | [SegWit-only] SegWit flag
+  var  | number of transaction inputs, var_int
+  var  | transaction inputs, tx_in (see below)
+  var  | number of transaction outputs, var_int
+  var  | transaction outputs, tx_out (see below)
+  var  | [SegWit-only] transaction witnesses, tx_witness (see below)
+   4   | lock time
+```
+
+SegWit marker is `0x00` if SegWit is enabled. This byte differentiates traditional `tx` and SegWit `tx`: traditional `tx` would have number of inputs here, which is never zero.
+
+If SegWit is turned on, SegWit flag is always `0x01`.
+
+Transaction witnesses are one-to-one with transaction inputs, so no separate "witness count" is supplied –– it is just count of transaction inputs.
+
+##### 6.1.1.1 References for `tx`
+
+https://en.bitcoin.it/wiki/Protocol_documentation#tx
+
+### 6.1.2 Handling `tx_in`
+
+`tx_in`, or transaction input, references a previous transaction output, and provides a signature that claims power to use the output; additionally, a `sequence` is attached for advanced features: 
+
+```
+ bytes | content
+---------------------------------------------------------------------------
+  36   | reference to a previous output, outpoint structure (see below)
+  var  | length of signature script
+  var  | signature script
+   4   | sequence
+```
+
+#### 6.1.2.1 Handling `outpoint`
+
+A `outpoint` references an output of a transaction, by referring to hash of the desired transaction and index of desired output in the transaction (i.e. offset, for example, the first output would be referred to as index 0):
+
+```
+ bytes | content
+--------------------------------------------------------------------
+  32   | hash of the referenced transaction
+   4   | index of desired output in the outputs of the transaction
+```
+
+### 6.1.3 Handling `tx_out`
+
+`tx_out` or transaction output makes a certain amount of fund available, and a encryption script that needs certain signature script to solve to utilize the fund.
+
+In a sense, transaction outputs are like prized puzzles, and transaction inputs claim the prizes by answering the puzzles.
+
+```
+ bytes | content
+----------------------------------------
+   8   | value of output
+  var  | length of public key script
+  var  | public key script
+```
+
+#### 6.1.4 Validating a `tx`
+
+What follows is only a subset of all rules used by reference implementation; I consider these rules essential to the transaction system, while other restrictions may be of more pragmatic nature. For a complete list of all criteria, see `tx_verify.cpp`.
+
+**Rule 1. Transaction balance**
+
+1.1 Sum of inputs should be greater than or equal to sum of outputs (except this is the first transaction in a block).
+
+1.2 For the first transaction in a block:
+  - sum of inputs + sum of transaction fees from other transactions in the same block + block creation fee >= sum of outputs, where
+    - transaction fee of a transaction = sum of transactions' outputs - sum of transactions' inputs
+    - block creation fee = `50BTC / (2 ** (blockheight / 210000))`, where `/` means integer division while `**` means power.
+    
+If sum of inputs is greater than sum of outputs, the additional coins are destroyed.
+    
+**Rule 2. Input validity**
+
+2.1. Outputs referenced by any input in the transaction must
+  (1) exist (created by a previous transaction), and
+  (2) not spent (not used in any previous valid transaction).
+  
+2.2. The combined script of signature script in input and public key script in output must evaluate to true (see section on "Script").
+
+#### 6.1.5 Script
+
+Bitcoin verifies transaction inputs with a stack-based language composed of op-codes (operation codes, like assembly instructions). However, this system has been heavily constrained: while initially more than one hundred op-codes have been defined, many have since been disabled; some, while active, result in immediate failure; signature scripts can only push data and public key script only can only be of two forms, or otherwise the transaction is considered "nonstandard" and would not be mined or relayed by reference implementation.
+
+The system is not named and generally referred to just as "Script".
+
+The series of op-codes will hereby be called "programs".
+
+This system is run when we validate an input of an transaction.
+
+##### 6.1.5.1 Getting the program
+
+Basically, we concatenate the "signature script in transaction input" and "public key script in transaction output" to generate the whole program:
+
+```
+[sigscript][pubkeyScript]
+```
+
+##### 6.1.5.2 Parsing the program into stack frames
+
+Script is stack-based. A stack is like an array, except that generally data can only be added to the "tail" of the array (through a "push"), and only the most recently added data is directly available (through a "pop"). Unit of data in stacks is a "frame".
+
+In this guide, stacks are imagined to be built from bottom to top, regardless of the actual memory layout. The "topmost" frame is the last frame pushed into the stack.
+
+Parsing is necessary because a program contains not only op-codes, but also data, which can span multiple bytes.
+
+We scan from the first byte (at offset 0) of the program:
+- if the byte is greater than 0 and less than 0x4c, it is a byte that designates the length of data: we continue to read the number of bytes designated by the length byte, and store all the bytes (excluding the length itself) as a frame, and push the frame onto the top of the stack;
+- if the byte is 0x4c, 0x4d, or 0x4e, it is an instruction to read a fixed-length bytes of data –– read the next 1, 2, or 4 bytes as length of data, and collect the next bytes as a data frame;
+- if the byte is 0 or greater than 0x4b, it is an op-code and should be pushed as a frame onto the top of the stack;
+- repeat until all bytes are exhausted.
+
+##### 6.1.5.3 Evaluating the frames
+
+Conceptually, the Script virtual machine may be considered to have an internal "evaluation stack", separate from the input stack formed by parsing the input program.
+
+Procedures to evaluate the frames is as follows:
+- Read each input stack frame from the first (the earliest pushed into the stack):
+    - if the frame is a data frame, push it into the evaluation stack;
+    - if the frame is a op-code frame, execute the op-code;
+    
+If the input stack is exhausted:
+- if the evaluation is also exhausted, then return false;
+- else if the topmost frame is all zeros, then return false,
+- else, return true.
+
+Op-codes may cause immediately failure (i.e. returning false) before the input stack is exhausted.
+
+You need to at least implement the following op-codes to handle the standard verification:
+
+- Op-codes between 0x01 and 0x7b that push subsequent bytes as data;
+- `OP_DUP`, which duplicates the topmost frame;
+- `OP_HASH160`, which replaces the topmost frame with ripemd160(sha256(frame));
+- `OP_EQUALVERIFY`, a combination of OP_EQUAL and OP_VERIFY, which
+    (1)pops the topmost two frames,
+    (2)push their equality as the new topmost frame,
+    (3)inspect the topmost frame, and if that frame is falsy, immediately return false; either way, remove the topmost frame;
+- `OP_CHECKSIG`, which takes the topmost two frames as signature and public key, and validate the signature (see below).
+
+If you validate the chain block from genesis, you also need to handle these op-codes:
+
+- `OP_NOP`, which does nothing (hence NOP, no-operation);
+- `OP_0`, which pushes a frame of value 0 onto the stack;
+- `OP_EQUAL`, which compares the two topmost frames (see the first two steps of OP_EQUALVERIFY).
+
+A complete list of op-codes (names and bytes) is available in `script.h`.
+
+##### 6.1.5.4 OP_CHECKSIG
+
+`OP_CHECKSIG` is the op-code at the core of standard signature verification.
+
+Basically, you want to evaluate something like `ecdsa_verify(message, signature, public_key)`. Here is how these components are computed.
+
+###### I. ecdsa_verify
+
+This is a function that verifies signatures of elliptic curve. If you are not writing this function by hand, third-party libraries may use a different key format as Bitcoin.
+
+###### II. message
+
+The message is the current transaction (in which the input being validated resides), but modified and hashed.
+
+(1) We need to obtain the "hashtype", which is the last byte of the second-topmost frame. The hashtype determines the "mode of verification".
+
+(2) We deep-clone the tx that we are verifying, and modify the clone with the following procedures:
+
+A. Clear each input scripts of the tx (setting all bytes to zero and length to zero);
+
+B. Create a subscript, which a copy of public key script of the output;
+
+C. Put the subscript into the signature script of the input that is being verified,
+
+(3) Serialize TxCopy to a string. Then append to the string 4 bytes of hashtype (small-endian).
+
+(4) Double sha256 the string. The hash is the message to be examined by signature verification.
+
+###### III. signature
+
+Signature is the second-topmost frame, except that last byte (which is the hashtype, see above).
+
+Signature is encoded in DER format. If you are passing the signature to third-party libraries that accept DER format, parsing and serializing DER is not necessary.
+
+An elliptic-curve signature encoded in DER format is like this:
+
+```
+ bytes | content
+---------------------------------------------------------------------------
+   1   | sequence
+   1   | length
+  var  | r, point structure (see below)
+  var  | s, point structure (see below)
+```
+
+The point structure is like this:
+```
+ bytes | content
+---------------------------------------------------------------------------
+   1   | point type
+   1   | length
+  var  | data
+```
+
+If you use OpenSSL (like Bitcoin), be aware that `ECDSA_verify()` in recent versions (at least after 2015) is not entirely compatible with the version used by early Bitcoin. Specifically, points coordinates preceded with two zeros causes the function to return -1 (error), but `ERR_get_error()` would return `0`. You need to manually remove both the preceding zeros, and reduce point length and total length.
+
+###### IIII. public_key
+
+The public key uses elliptic curve `secp256k1`. The whole of the topmost frame is the data of public key.
+
+Implementing `OP_CHECKSIG` correctly is difficult: you either get it right, or not; if not, there is no more information that may have you debug. You are advised to study the documentation and reference implementation very carefully.
+
+####### V. References for OP_CHECKSIG
 
 https://en.bitcoin.it/wiki/Script
 
@@ -703,107 +921,13 @@ https://en.bitcoin.it/wiki/OP_CHECKSIG
 
 OP_CODESEPARATOR is a relic [reference](https://bitcointalk.org/index.php?topic=255145.msg2757327).
 
-#### 6.1.3 Rules for transaction
-
-The following rules to validate transactions is directly copied from: 
-https://en.bitcoin.it/wiki/Protocol_rules#.22tx.22_messages
-
-1. Check syntactic correctness
-1. Make sure neither in or out lists are empty
-1. Size in bytes <= MAX_BLOCK_SIZE
-1. Each output value, as well as the total, must be in legal money range
-1. Make sure none of the inputs have hash=0, n=-1 (coinbase transactions)
-1. Check that nLockTime <= INT_MAX, size in bytes >= 100, and sig opcount <= 2
-1. Reject "nonstandard" transactions: scriptSig doing anything other than pushing numbers on the stack, or scriptPubkey not matching the two usual forms
-1. Reject if we already have matching tx in the pool, or in a block in the main branch
-1. For each input, if the referenced output exists in any other tx in the pool, reject this transaction.
-1. For each input, look in the main branch and the transaction pool to find the referenced output transaction. If the output transaction is missing for any input, this will be an orphan transaction. Add to the orphan transactions, if a matching transaction is not in there already.
-1. For each input, if the referenced output transaction is coinbase (i.e. only 1 input, with hash=0, n=-1), it must have at least COINBASE_MATURITY (100) confirmations; else reject this transaction
-1. For each input, if the referenced output does not exist (e.g. never existed or has already been spent), reject this transaction
-1. Using the referenced output transactions to get input values, check that each input value, as well as the sum, are in legal money range
-1. Reject if the sum of input values < sum of output values
-1. Reject if transaction fee (defined as sum of input values minus sum of output values) would be too low to get into an empty block
-1. Verify the scriptPubKey accepts for each input; reject if any are bad
-1. Add to transaction pool
-1. "Add to wallet if mine"
-1. Relay transaction to peers
-1. For each orphan transaction that uses this one as one of its inputs, run all these steps (including this one) recursively on that orphan
-
-```
-L = legality (independent)
-C = contextual (contextual)
-M = machine (node-related)
-```
-
-#### 6.1.4 References for transaction validation
+#### 6.1.6 References for transaction validation
 
 concensus/tx_verify.cpp
 
 ### 6.2 Validating blocks
 
-#### 6.2.1 Rules for blocks
-
-The following rules to validate blocks is directly copied from: 
-https://en.bitcoin.it/wiki/Protocol_rules#.22block.22_messages
-
-1. Check syntactic correctness (L)
-1. Reject if duplicate of block we have in any of the three categories (M)
-1. Transaction list must be non-empty (L)
-1. Block hash must satisfy claimed nBits proof of work (L)
-1. Block timestamp must not be more than two hours in the future (M)
-1. First transaction must be coinbase (i.e. only 1 input, with hash=0, n=-1), the rest must not be (L)
-1. For each transaction, apply "tx" checks 2-4
-1. For the coinbase (first) transaction, scriptSig length must be 2-100
-1. Reject if sum of transaction sig opcounts > MAX_BLOCK_SIGOPS
-1. Verify Merkle hash (L)
-1. Check if prev block (matching prev hash) is in main branch or side branches. If not, add this to orphan blocks, then query peer we got this from for 1st missing orphan block in prev chain; done with block (C)
-1. Check that nBits value matches the difficulty rules (C)
-1. Reject if timestamp is the median time of the last 11 blocks or before (C)
-1. For certain old blocks (i.e. on initial block download) check that hash matches known values (M)
-1. Add block into the tree. There are three cases: 1. block further extends the main branch; 2. block extends a side branch but does not add enough difficulty to make it become the new main branch; 3. block extends a side branch and makes it the new main branch.
-1. For case 1, adding to main branch:
-    1. For all but the coinbase transaction, apply the following:
-        1. For each input, look in the main branch to find the referenced output transaction. Reject if the output transaction is missing for any input. (C)
-        1. For each input, if we are using the nth output of the earlier transaction, but it has fewer than n+1 outputs, reject. (C)
-        1. For each input, if the referenced output transaction is coinbase (i.e. only 1 input, with hash=0, n=-1), it must have at least COINBASE_MATURITY (100) confirmations; else reject. (C)
-        1. Verify crypto signatures for each input; reject if any are bad (C)
-        1. For each input, if the referenced output has already been spent by a transaction in the main branch, reject (C)
-        1. Using the referenced output transactions to get input values, check that each input value, as well as the sum, are in legal money range (C)
-        1. Reject if the sum of input values < sum of output values (C)
-    1. Reject if coinbase value > sum of block creation fee and transaction fees (L)
-    1. (If we have not rejected)
-        1. For each transaction, "Add to wallet if mine"
-        1. For each transaction in the block, delete any matching transaction from the transaction pool
-        1. Relay block to our peers
-    1. (If we rejected) the block is not counted as part of the main branch
-1. For case 2, adding to a side branch, we don't do anything.
-1. For case 3, a side branch becoming the main branch:
-    1. Find the fork block on the main branch which this side branch forks off of
-    1. Redefine the main branch to only go up to this fork block
-    1. For each block on the side branch, from the child of the fork block to the leaf, add to the main branch:
-        1. Do "branch" checks 3-11
-        1. For all but the coinbase transaction, apply the following:
-            1. For each input, look in the main branch to find the referenced output transaction. Reject if the output transaction is missing for any input.
-            1. For each input, if we are using the nth output of the earlier transaction, but it has fewer than n+1 outputs, reject.
-            1. For each input, if the referenced output transaction is coinbase (i.e. only 1 input, with hash=0, n=-1), it must have at least COINBASE_MATURITY (100) confirmations; else reject.
-            1. Verify crypto signatures for each input; reject if any are bad
-            1. For each input, if the referenced output has already been spent by a transaction in the main branch, reject
-            1. Using the referenced output transactions to get input values, check that each input value, as well as the sum, are in legal money range
-            1. Reject if the sum of input values < sum of output values
-        1. Reject if coinbase value > sum of block creation fee and transaction fees
-        1. (If we have not rejected):
-        1. For each transaction, "Add to wallet if mine"
-  1. If we reject at any point, leave the main branch as what it was originally, done with block
-  1. For each block in the old main branch, from the leaf down to the child of the fork block:
-  1. For each non-coinbase transaction in the block:
-  1. Apply "tx" checks 2-9, except in step 8, only look in the transaction pool for duplicates, not the main branch
-  1. Add to transaction pool if accepted, else go on to next transaction
-  1. For each block in the new main branch, from the child of the fork node to the leaf:
-  1. For each transaction in the block, delete any matching transaction from the transaction pool
-  1. Relay block to our peers
-1. For each orphan block for which this block is its prev, run all these steps (including this one) recursively on that orphan
-
-### 6.2.2 Validating proof of work
+### 6.2.1 Validating proof of work
 
 `TODO`
 
@@ -1098,13 +1222,13 @@ Bitcoin 0.0.1 is the first version of Bitcoin released by Satoshi. This is not t
 
 I made a mirror of Bitcoin 0.0.1: https://github.com/blaesus/bitcoin-0.0.1
 
-While flawed and bugged, this version is simple at ~14kLOC.
+While flawed and bugged, the codebase is small at ~14kLOC.
 
 #### Bitcoin Wiki
 
 https://en.bitcoin.it/wiki/Main_Page
 
-It is usually quite thorough and accurate, especially regarding foundational features. On newer features and updates of the protocol, however, the wiki is sometimes convoluted and lacking.
+The Bitcoin Wiki is usually quite thorough and accurate, especially regarding foundational features. On newer features and updates of the protocol, however, the wiki is sometimes convoluted and lacking. As natural to a community-contributed wiki, terminology and definitions are not always consistent.
 
 #### Bitcoin StackExchange
 
