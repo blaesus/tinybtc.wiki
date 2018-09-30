@@ -6,19 +6,25 @@ This is a **work in progress** and later chapters contain unfinished drafts. I'l
 
 This guide does not try to build a perfect API-level clone of the current reference implementation, which is a moving target, but something that inter-operates with the reference implementation and generally produces expected results. Notably, input sequence, SegWit, are SPV mode omitted.
 
+If you have time, please take a look at [conventions for this guide](#conventions).
+
 ## Table of contents
 
-[Step 1: Finding Peers](#1-finding-peers)
+[1. Finding Peers](#1-finding-peers)
 
-[Step 2: Connecting with Peers](#2-connecting-with-peers)
+[2. Connecting with Peers](#2-connecting-with-peers)
 
-[Step 3: Version handshake](#3-version-handshake)
+[3. Version handshake](#3-version-handshake)
 
-[Step 4: Manage peers](#4-managing-peers)
+[4. Managing peer relationship](#4-managing-peer-relatipnship)
 
-[Step 5: Initial block download](#5-initial-block-download-ibd)
+[5. Initial block download](#5-initial-block-download-ibd)
 
-[Step 6: Validate data](#6-validating-block-chain)
+[6. Validating block chain](#6-validating-block-chain)
+
+[7. Wallet](#7-wallet)
+
+[8. Mining](#8-mining)
 
 [Appendix](#appendix)
 - [Conventions for this guide](#conventions)
@@ -372,7 +378,7 @@ Bitcoin generally use "double sha256" for hashing: `sha256(sha256(data))`.
 
 [Back to table of contents](#table-of-contents)
 
-## 4. Managing Peers
+## 4. Managing peer relatipnship
 
 `TODO`
 
@@ -1064,21 +1070,7 @@ Transactions in blocks are strictly ordered by order of appearance.
 
 [Back to table of contents](#table-of-contents)
 
-## 7. Mining
-
-`TODO`
-
-https://en.bitcoin.it/wiki/Getblocktemplate#How_to_build_merkle_root
-
-### 7.1 Correctness check
-
-Re-mine the genesis block. The actual nonce is `2083236893`. Another possible nonce is `3197545707`.
-
-Depending on your code and hardware, mining the genesis block may take a few minutes. (You could relax the initial target manually to check that the implementation works.)
-
-[Back to table of contents](#table-of-contents)
-
-## 8. Wallet
+## 7. Wallet
 
 `TODO`
 
@@ -1091,6 +1083,20 @@ Depending on your code and hardware, mining the genesis block may take a few min
 ### 8.2 Sending transactions
 
 #### `tx`
+
+## 8. Mining
+
+`TODO`
+
+https://en.bitcoin.it/wiki/Getblocktemplate#How_to_build_merkle_root
+
+### 7.1 Correctness check
+
+Re-mine the genesis block. The actual nonce is `2083236893`. Another possible nonce is `3197545707`.
+
+Depending on your code and hardware, mining the genesis block may take a few minutes. (You could relax the initial target manually to check that the implementation works.)
+
+[Back to table of contents](#table-of-contents)
 
 ## X. Encryption
 
