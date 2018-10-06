@@ -945,15 +945,19 @@ If you use OpenSSL (like Bitcoin), be aware that `ECDSA_verify()` in recent vers
 
 The whole of the topmost frame is the data of public key. The public key uses elliptic curve `secp256k1`. 
 
-Implementing `OP_CHECKSIG` correctly is difficult: you either get it right, or not; if not, there is no more information that may have you debug. You are advised to study the documentation and reference implementation very carefully.
+###### V. Correctness check
 
-####### V. References for OP_CHECKSIG
+You need to prevent two types of errors: false-positives (invalid transactions considered valid) and false-negatives (valid transactions considered invalid).
+
+If you downloaded the blockchain from peers (not from a single source), you most likely obtained the "correct" transactions in the blocks, validated by Bitcoin Core. So, if your program considers a transaction invalid, probably it's a bug, not that someone is feeding you invalid data.
+
+Debugging signature verification is difficult: you either get it right, or not; if not, there is little information except that the signature doesn't match. When that happens, you can check `message`, `public_key`, and `signature` separately. `message` (and especially `subscript`) is the most likely culprit.
+
+####### VI. References for OP_CHECKSIG
 
 https://en.bitcoin.it/wiki/Script
 
 https://en.bitcoin.it/wiki/OP_CHECKSIG
-
-OP_CODESEPARATOR is a relic [reference](https://bitcointalk.org/index.php?topic=255145.msg2757327).
 
 #### 6.1.6 References for transaction validation
 
