@@ -805,7 +805,7 @@ This system is run when we validate an input of an transaction.
 Basically, we concatenate the "signature script in transaction input" and "public key script in transaction output" to generate the whole program:
 
 ```
-[sigscript][pubkeyScript]
+[sigscript][OP_CODESEPARATOR][pubkeyScript]
 ```
 
 ##### 6.1.5.2 Parsing the program into stack frames
@@ -861,11 +861,11 @@ A complete list of op-codes (names and bytes) is available in `script.h`.
 
 `OP_CHECKSIG` is the op-code at the core of standard signature verification.
 
-Basically, you want to evaluate something like `ecdsa_verify(message, signature, public_key)`. Here is how these components are computed.
+Basically, you want to evaluate something like `ecdsa_verify(message, signature, public_key)`, i.e., verifying that, the `message`, when signed by a private key associated with the `public_key`, generates the `signature`. Here is how these components are computed.
 
 ###### I. ecdsa_verify
 
-This is a function that verifies signatures of elliptic curve. If you are not writing this function by hand, third-party libraries may use a different key format as Bitcoin.
+This is a function that verifies signatures of elliptic curve. If you are not writing this function by hand, be sure that the third party library supports the DER-encoding of public key used by Bitcoin (which used OpenSSL).
 
 ###### II. message
 
@@ -873,21 +873,49 @@ The message is the current transaction (in which the input being validated resid
 
 (1) We need to obtain the "hashtype", which is the last byte of the second-topmost frame. The hashtype determines the "mode of verification".
 
-(2) We deep-clone the tx that we are verifying, and modify the clone with the following procedures:
+(2) We deep-clone the tx that we are verifying, and modify the clone with the following procedures.
 
-A. Clear each input scripts of the tx (setting all bytes to zero and length to zero);
+A. Clear each input scripts of the tx (setting all bytes to zero and length to zero).
 
-B. Create a subscript, which a copy of public key script of the output;
+B. Create a **subscript**.
 
-C. Put the subscript into the signature script of the input that is being verified,
+B1. Conceptually, start with the script, which is `[sigscript][OP_CODESEPARATOR][pubkeyScript]`,
+
+B2. If we are generating subscript, we encounter `OP_CHECKSIG`, most likely in `[pubkeyScript]`:
+
+`[sigscript][OP_CODESEPARATOR][OP_FOO][OP_BAR][OP_CHECKSIG][OP_BAZ]`
+
+B3. We trace starting from the `OP_CHECKSIG` to start of the program, and find the closet `OP_CODESEPARATOR`
+
+B4. The subscript starts from the op-code after the `OP_CODESEPARATOR` to the end of the script:
+
+```
+[OP_FOO][OP_BAR][OP_CHECKSIG][OP_BAZ]
+```
+
+B5. Remove other `OP_CODESEPARATOR`s in the subscript (this is possible because there may be `OP_CODESEPARATOR` after `OP_CHECKSIG`).
+
+Generally, subscript is identical to public key script. However, this does not always hold true in the main chain.
+
+C. Put the subscript into the signature script of the input that is being verified.
+
+D. Further modify txCopy according to hashtype.
+
+D1. if SIGHASH_ALL, do nothing.
+
+D2. if SIGHASH_NONE:
+  
+  D2.I set outputs length to 0,
+
+  D2.II set sequence of all input *except the current input* to 0.
 
 (3) Serialize TxCopy to a string. Then append to the string 4 bytes of hashtype (small-endian).
 
-(4) Double sha256 the string. The hash is the message to be examined by signature verification.
+(4) Double-SHA256 the string. The hash is the message to be examined by signature verification.
 
 ###### III. signature
 
-Signature is the second-topmost frame, except that last byte (which is the hashtype, see above).
+Signature is the second-topmost frame, excluding the last byte (which is the hashtype, see above).
 
 Signature is encoded in DER format. If you are passing the signature to third-party libraries that accept DER format, parsing and serializing DER is not necessary.
 
@@ -898,24 +926,24 @@ An elliptic-curve signature encoded in DER format is like this:
 ---------------------------------------------------------------------------
    1   | sequence
    1   | length
-  var  | r, point structure (see below)
-  var  | s, point structure (see below)
+  var  | r, signature_component structure (see below)
+  var  | s, signature_component structure (see below)
 ```
 
-The point structure is like this:
+The signature_component structure is like this:
 ```
  bytes | content
 ---------------------------------------------------------------------------
-   1   | point type
+   1   | type
    1   | length
   var  | data
 ```
 
-If you use OpenSSL (like Bitcoin), be aware that `ECDSA_verify()` in recent versions (at least after 2015) is not entirely compatible with the version used by early Bitcoin.Specifically, parameter pairs ("r"s and "s")preceded with two zeros causes the function to return -1 (error), but `ERR_get_error()` would return `0`. You need to manually remove both the preceding zeros, and reduce point length and total length. Also, if the initial byte, represented in binary format, starts with an 1, you need to manually add a preceding zero to the parameter.
+If you use OpenSSL (like Bitcoin), be aware that `ECDSA_verify()` in recent versions (at least after 2015) is not entirely compatible with the version used by early Bitcoin. Specifically, signature components pairs ("r"s and "s") may have incorrect numbers of preceding zeros, which you may need to insert or remove yourself. The rule is that if the initial non-zero byte (in binary format) starts with a `1`, one and exactly one zero need to be present before the it; if not, no preceding zeros should exist.
 
 ###### IIII. public_key
 
-The public key uses elliptic curve `secp256k1`. The whole of the topmost frame is the data of public key.
+The whole of the topmost frame is the data of public key. The public key uses elliptic curve `secp256k1`. 
 
 Implementing `OP_CHECKSIG` correctly is difficult: you either get it right, or not; if not, there is no more information that may have you debug. You are advised to study the documentation and reference implementation very carefully.
 
