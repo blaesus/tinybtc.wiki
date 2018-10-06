@@ -1074,15 +1074,38 @@ Transactions in blocks are strictly ordered by order of appearance.
 
 `TODO`
 
-### 8.1 Generating keys
+The "wallet" features are essentially the interface for a human to interact with the blockchain.
 
-#### ECDSA
+### 7.1 Generating new addresses
 
-#### RIPEMD
+Bitcoin addresses runs on Elliptic-curve digital signature algorithms. Fund is sent to "addresses", which are public keys. Owner keep the private keys to maintain control.
 
-### 8.2 Sending transactions
+#### 7.1.1 Generating private keys
 
-#### `tx`
+https://en.bitcoin.it/wiki/Private_key
+
+#### 7.1.2 Encoding private keys into WIP
+
+https://en.bitcoin.it/wiki/Wallet_import_format
+
+### 7.1.3 Translating private keys to public keys
+
+### 7.1.4 Representing public keys
+
+https://en.bitcoin.it/wiki/Address
+
+### 7.1.5 Base58
+
+Base58 is an ASCII encoding for binary data customized for Bitcoin.
+
+Its alphabet is this: 
+```
+"123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
+```
+
+### 7.2 Getting balance for some identity
+
+### 7.3 Issuing new transaction
 
 ## 8. Mining
 
