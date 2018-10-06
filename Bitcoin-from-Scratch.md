@@ -911,7 +911,7 @@ The point structure is like this:
   var  | data
 ```
 
-If you use OpenSSL (like Bitcoin), be aware that `ECDSA_verify()` in recent versions (at least after 2015) is not entirely compatible with the version used by early Bitcoin. Specifically, points coordinates preceded with two zeros causes the function to return -1 (error), but `ERR_get_error()` would return `0`. You need to manually remove both the preceding zeros, and reduce point length and total length.
+If you use OpenSSL (like Bitcoin), be aware that `ECDSA_verify()` in recent versions (at least after 2015) is not entirely compatible with the version used by early Bitcoin.Specifically, parameter pairs ("r"s and "s")preceded with two zeros causes the function to return -1 (error), but `ERR_get_error()` would return `0`. You need to manually remove both the preceding zeros, and reduce point length and total length. Also, if the initial byte, represented in binary format, starts with an 1, you need to manually add a preceding zero to the parameter.
 
 ###### IIII. public_key
 
