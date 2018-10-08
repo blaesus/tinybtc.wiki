@@ -1159,6 +1159,8 @@ Its alphabet is this:
 
 ### 7.3 Issuing new transaction
 
+https://bitcoin.stackexchange.com/questions/3374/how-to-redeem-a-basic-tx
+
 ## 8. Mining
 
 `TODO`
