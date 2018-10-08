@@ -945,6 +945,26 @@ If you use OpenSSL (like Bitcoin), be aware that `ECDSA_verify()` in recent vers
 
 The whole of the topmost frame is the data of public key. The public key uses elliptic curve `secp256k1`. 
 
+Public key is encoded in two possible formats, uncompressed (65-bytes) or compressed (33-bytes).
+
+Uncompressed:
+
+```
+[flag][x][y]
+```
+
+`flag` is one byte, `0x04`, `0x06` or `0x07`. `x` and `y` are both 32-byte integers representing coordinates of a point.
+
+Compressed:
+
+```
+[flag][x]
+```
+
+`flag` is `0x02` or `0x03`. `x` is a 32-byte coordinate. `y` can be calculated from `x`, as the point must fall on `secp256k1` curve.
+
+Sometimes prefixes are not in the range mentioned above. Most likely this is people trying to insert arbitrary data into the blockchain. Before Bitcoin Core 0.17, invalid public keys are allowed in the transaction. It is now considered non-standard.
+
 ###### V. Correctness check
 
 You need to prevent two types of errors: false-positives (invalid transactions considered valid) and false-negatives (valid transactions considered invalid).
