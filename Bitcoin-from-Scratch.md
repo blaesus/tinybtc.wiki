@@ -38,7 +38,7 @@ Bitcoin is a peer-to-peer protocol. It is easier to start implementation with fi
 
 ### 1.0 `mainnet` and other "network"s / "chain"s
 
-There are multiple "networks" (i.e. sets of peers) that runs the Bitcoin protocol. The primary network is called `mainnet`. There are also a `testnet` and a `testnetv3`. Bitcoin programs on `testnetv3` could be the same as the one that runs on `mainnet`, but the peers on two networks would be working on two block chains. Networks are separated by a few parameters, documented in [chainparams.cpp](https://github.com/bitcoin/bitcoin/blob/master/src/chainparams.cpp), including: 
+There are multiple "networks" (i.e. sets of peers) of nodes running on the Bitcoin protocol. The primary network is called `mainnet`. There are also a `testnet` and a `testnetv3`. Bitcoin programs on `testnetv3` could be the same as the one that runs on `mainnet`, but the nodes on two networks would be working on two block chains. Networks are separated by a few parameters, documented in [chainparams.cpp](https://github.com/bitcoin/bitcoin/blob/master/src/chainparams.cpp), including: 
 1. "magic number" that prepends every peer-to-peers messages,
 2. genesis block, which as a initial hash determines the validity of all other blocks,
 3. default port number, and
@@ -48,36 +48,36 @@ This guide provides parameters for `mainnet` unless otherwise noted.
 
 ### 1.1 Get list of domains for bootstrapping
 
-Bitcoin is decentralised and generally you obtain peer lists from peers. However we need an initial list of peers to begin with. The current primary method to bootstrap a peer list is to resolve several domain names.
+Bitcoin is a decentralised protocol. For us to join the network, we need a list of the peers. We can request this list from peers, but first we need an initial list of peers to begin with. The primary method to bootstrap a peer list is to resolve a list of hard-coded domain names.
 
-As of 20 August 2018, the bootstrapping domains for mainnet used by Bitcoin Core are:
+As of August 2018, the bootstrapping domains for `mainnet` are:
 
 ```
-"seed.bitcoin.sipa.be",
-"dnsseed.bluematt.me",
-"dnsseed.bitcoin.dashjr.org",
-"seed.bitcoinstats.com",
-"seed.bitcoin.jonasschnelli.ch",
-"seed.btc.petertodd.org",
+"seed.bitcoin.sipa.be"
+"dnsseed.bluematt.me"
+"dnsseed.bitcoin.dashjr.org"
+"seed.bitcoinstats.com"
+"seed.bitcoin.jonasschnelli.ch"
+"seed.btc.petertodd.org"
 "seed.bitcoin.sprovoost.nl"
 ```
 
 ### 1.2 Domain resolution
 
-Resolve the bootstrapping domains. The *A* records are **IP addresses** of peers.
+Resolve the bootstrapping domains through standard DNS. The *A* records are **IP addresses** of peers.
 
-As for **port**, we can assume that the bootstrapped nodes listen on `8333`.
+As for **port**, we can assume that the nodes listen on `8333`, as they are on `mainnet`. (`testnetv3` uses `18333` by default, for example.)
 
 ### 1.3 Correctness check
 
-Connect to the resolved IPs manually on `8333` (say, `telnet 1.2.3.4 8333`). If it connects then you're probably doing it right. Many nodes are not constantly online, though. Try a few to make sure.
+Connect to the resolved IPs manually on `8333` (say, `telnet 1.2.3.4 8333`). If the connection is successful, you're probably doing it right. Many nodes are not constantly online, though. Try a few to make sure.
 
-If your networking library takes addresses and ports in binary formats, pay attention to [byte-order](#byte-order) of IP addresses and ports. Also, make sure that your firewall/local ISP allow traffic to `8333` (can be confirmed by observing the official implementation).
+If your networking library takes addresses and ports in binary formats, pay attention to [byte-order](#byte-order) of IP addresses and ports. Also, make sure that your firewall/local ISP allow traffic to `8333`.
 
 ### 1.4 Possible shortcuts
 - Resolve names manually, so that you don't have to code DNS.
 - Hard-code peer list in program so that you can avoid touching file IO for save/load.
-- Skip IPv6 peers. (~80% of addresses are IPv4.)
+- Skip IPv6 peers. (~80% of Bitcoin peers are IPv4.)
 
 ### 1.5 Reference
 
@@ -89,7 +89,7 @@ https://en.bitcoin.it/wiki/Satoshi_Client_Node_Discovery#DNS_Addresses
 
 After obtaining a list of peers, we need to connect to peers via TCP, we being the client and they being the servers.
 
-Reachable nodes are a resource on the network. Bitcoin Core (our most likely peer) by default only takes 125 peers. To conserve socket slots for them, we should close the sockets nice upon exit. If you implement concurrent connections, don't connect to too many peers at the same time (Bitcoin Core uses at most 8 outgoing connections).
+Reachable nodes are a scarce resource on the network. Bitcoin Core (our most likely peer) by default only accepts 125 peers. To conserve socket slots for them, we should close the sockets nicely upon exit. If you implement concurrent connections, don't connect to too many peers at the same time (Bitcoin Core maintains at most 8 outgoing connections).
 
 ### 2.1 Correctness check
 
@@ -1206,6 +1206,7 @@ Numbers prefixed with `0x` are hexadecimal, which are small-endian on byte level
 Data from packet dumps follows the Bitcoin byte-order (small endian except for IP address and port).
 
 #### Pronouns
+
 Singular personal pronouns are human; plural are programs: `I` means the author; `you` means the reader; `we` refers to the software you and I are working on; `they` are other nodes run by other people.
 
 #### Terminology
