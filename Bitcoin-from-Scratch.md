@@ -378,7 +378,7 @@ Bitcoin generally use "double sha256" for hashing: `sha256(sha256(data))`.
 
 [Back to table of contents](#table-of-contents)
 
-## 4. Managing peer relatipnship
+## 4. Managing peer relationship
 
 `TODO`
 
@@ -388,11 +388,26 @@ DNS produces more than 100 peers which are probably enough for some while.
 
 After handshake, we can ask peers for peers that replace peers from DNS.
 
-### 4.1 Pingpong
+### 4.1 `ping` and `pong`
 
-You need to respond to ping with pong.
+A ping-pong mechanism is designed for peers to measure latency with each other.
+ 
+Payload structures of `ping` and `pong` are identical:
 
-You likely want to send ping from time to time.
+```
+ bytes | content
+---------------------------------------
+   8   | nounce, a random byte array
+```
+
+`ping` is periodically sent by nodes to their peers. The peers, upon receiving `ping`, are expected to respond with `pong` with identical nounce.
+
+Not that Bitcoin `ping` runs on TCP level, not ICMP level like the commandline `ping`. If we are download blocks from a peer, they may `pong`-respond us **slower** (than an idle peer), simply because they are busy sending us block data we requested.
+
+Older `ping`s and `pong`s do not have any nounce.
+
+https://en.bitcoin.it/wiki/Protocol_documentation#ping
+https://en.bitcoin.it/wiki/Protocol_documentation#pong
 
 ### 4.2 Making `getaddr`
 
@@ -423,6 +438,8 @@ Some strategies used by Bitcoin Core:
 1. If we know more than 1000 peers, periodically, old peers (whose last connection (from us or other peers) is older than 14 days) are removed from peer list;
 2. Addresses obtained from DNS has a timestamp of 0 and are most likely removed;
 3. If we know less than 1000 peers, upon handshake, we send a `getaddr` to a peer to ask for more.
+
+### 4.3 Handling `reject`
 
 [Back to table of contents](#table-of-contents)
 
