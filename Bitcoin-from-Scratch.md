@@ -853,9 +853,9 @@ If the input stack is exhausted:
 - else if the topmost frame is all zeros, then return false,
 - else, return true.
 
-Op-codes may cause immediately failure (i.e. returning false) before the input stack is exhausted.
+Op-codes may cause immediate failure (i.e. returning false) before the input stack is exhausted.
 
-You need to at least implement the following op-codes to handle the standard verification:
+To verify "standard" transactions, you need to implement the following op-codes:
 
 - Op-codes between 0x01 and 0x7b that push subsequent bytes as data;
 - `OP_DUP`, which duplicates the topmost frame;
@@ -866,11 +866,61 @@ You need to at least implement the following op-codes to handle the standard ver
     (3)inspect the topmost frame, and if that frame is falsy, immediately return false; either way, remove the topmost frame;
 - `OP_CHECKSIG`, which takes the topmost two frames as signature and public key, and validate the signature (see below).
 
-If you validate the chain block from genesis, you also need to handle these op-codes:
+If you like the node to be able to verify all transactions currently on `mainnet` from genesis, you need to implement at least the following op-codes in addition:
 
-- `OP_NOP`, which does nothing (hence NOP, no-operation);
-- `OP_0`, which pushes a frame of value 0 onto the stack;
-- `OP_EQUAL`, which compares the two topmost frames (see the first two steps of OP_EQUALVERIFY).
+- `OP_NOP`
+- `OP_2DUP`
+- `OP_NOP`
+- `OP_DROP`
+- `OP_NIP`
+- `OP_SHA256`
+- `OP_HASH256`
+- `OP_SHA1`
+- `OP_RIPEMD160`
+- `OP_0`
+- `OP_1`, `OP_2`, ..., `OP_16`
+- `OP_CHECKMULTISIG`
+- `OP_NOP1`
+- `OP_NOP2`, which has been redefined as `OP_CHECKLOCKTIMEVERIFY`
+- `OP_NOP3`, which has been redefined as `OP_CHECKSEQUENCEVERIFY`
+- `OP_EQUAL`
+- `OP_MIN`
+- `OP_SIZE`
+- `OP_IF`
+- `OP_NOTIF`
+- `OP_ELSE`
+- `OP_ENDIF`
+- `OP_RETURN`
+- `OP_ADD`
+- `OP_SUB`
+- `OP_1SUB`
+- `OP_GREATERTHAN`
+- `OP_LESSTHAN`
+- `OP_NUMEQUAL`
+- `OP_VERIFY`
+- `OP_NEGATE`
+- `OP_DEPTH`
+- `OP_SWAP`
+- `OP_1ADD`
+- `OP_BOOLOR`
+- `OP_BOOLAND`
+- `OP_1NEGATE`
+- `OP_ABS`
+- `OP_WITHIN`
+- `OP_TOALTSTACK`
+- `OP_FROMALTSTACK`
+- `OP_CHECKSIGVERIFY`
+- `OP_PICK`
+- `OP_ROLL`
+- `OP_TUCK`
+- `OP_ROT`
+- `OP_NOT`
+- `OP_RESERVED`
+- `OP_VER`
+- `OP_VERIF`
+- `OP_VERNOTIF`
+- `OP_RESERVED1`
+- `OP_RESERVED2`
 
 A complete list of op-codes (names and bytes) is available in `script.h`.
 
